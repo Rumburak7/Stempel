@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stempel</title>
+<meta name="claude:search" content="Prosty edytor obrazków w przeglądarce z narzędziem stempla do klonowania: dwa obrazki obok siebie, punkt źródłowy ustawiany Ctrl i prawym przyciskiem myszy, malowanie fragmentów jednego obrazka na drugim. Ma wielkość i miękkość pędzla, krycie, gumkę do przezroczystości, odbicie i skalowanie źródła, cofanie i zapis do PNG. Podobny do stempla z Photoshopa lub GIMP-a.">
+<style>
+:root{color-scheme:dark;--bg:#16181d;--panel:#20232b;--line:#343947;--ink:#e8eaf0;--dim:#9aa1b2;--acc:#ffb02e;--acc2:#4fc3f7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:baseline;gap:16px;padding:8px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
+.sig{color:var(--dim);font-size:12px;margin-left:auto}
+.tip{color:var(--dim);font-size:13px}
+.tip b{color:var(--ink)}
+</style>
+<header><h1>Stempel</h1><span class="tip"><b>Ctrl + prawy przycisk</b> na obrazku = punkt źródłowy (krzyżyk) · <b>lewy przycisk</b> na lewym obrazku = malowanie</span><span class="sig">autor Adam Bryks 2026 · v1.00</span></header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.grp{display:flex;align-items:center;gap:6px}
+.bar label{font-size:13px;color:var(--dim)}
+.bar input[type=range]{width:110px;accent-color:var(--acc)}
+.val{font:13px ui-monospace,Consolas,monospace;width:3.2em;color:var(--ink)}
+button,.btn{font:inherit;font-size:13px;background:#2c303b;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 11px;cursor:pointer;min-height:36px}
+button:hover,.btn:hover{border-color:var(--acc)}
+button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+button.on{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weight:600}
+.sep{width:1px;height:26px;background:var(--line)}
+</style>
+<div class="bar">
+ <div class="grp"><button id="tClone" class="on" title="Stempel (S)">Stempel</button><button id="tErase" title="Gumka – przezroczystość (E)">Gumka</button></div>
+ <span class="sep"></span>
+ <div class="grp"><label for="size">Pędzel</label><input id="size" type="range" min="1" max="300" value="30"><span class="val" id="sizeV">30</span></div>
+ <div class="grp"><label for="hard">Twardość</label><input id="hard" type="range" min="0" max="100" value="70"><span class="val" id="hardV">70%</span></div>
+ <div class="grp"><label for="opac">Krycie</label><input id="opac" type="range" min="5" max="100" value="100"><span class="val" id="opacV">100%</span></div>
+ <span class="sep"></span>
+ <div class="grp"><label for="sscale">Skala źródła</label><input id="sscale" type="range" min="10" max="400" value="100"><span class="val" id="sscaleV">100%</span><button id="sflip" title="Odbij źródło w lustrze">Odbij ↔</button></div>
+ <div class="grp"><input id="aligned" type="checkbox" checked><label for="aligned">Wyrównane</label></div>
+ <span class="sep"></span>
+ <div class="grp"><button id="undo" title="Cofnij (Ctrl+Z)">↶ Cofnij</button><button id="redo" title="Ponów (Ctrl+Y)">↷ Ponów</button></div>
+ <div class="grp"><button id="save">Zapisz PNG</button><button id="copy">Kopiuj obraz</button></div>
+</div>
+
+<style>
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px;min-height:0}
+.pane{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:0}
+.ph{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ph h2{font-size:14px;margin:0 auto 0 4px;font-weight:600}
+.ph h2 span{color:var(--dim);font-weight:400}
+.ph button,.ph .btn{min-height:32px;padding:5px 9px}
+.zoomv{font:12px ui-monospace,Consolas,monospace;color:var(--dim);width:3.6em;text-align:center}
+.view{flex:1;overflow:auto;position:relative;min-height:0;background-color:#2a2d36;background-image:linear-gradient(45deg,#3a3e4a 25%,transparent 25%),linear-gradient(-45deg,#3a3e4a 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#3a3e4a 75%),linear-gradient(-45deg,transparent 75%,#3a3e4a 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
+.stage{position:relative;margin:20px;display:inline-block}
+.stage canvas{display:block;box-shadow:0 0 0 1px #000,0 4px 20px #0008}
+.stage.pix canvas{image-rendering:pixelated}
+.ring{position:absolute;border:1px solid #fff;outline:1px solid #000;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+.cross{position:absolute;width:26px;height:26px;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+.cross::before,.cross::after{content:"";position:absolute;background:var(--acc);box-shadow:0 0 0 1px #000}
+.cross::before{left:12px;top:0;width:2px;height:26px}
+.cross::after{top:12px;left:0;height:2px;width:26px}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--dim);text-align:center;padding:20px;pointer-events:none}
+.empty b{color:var(--ink);font-size:16px}
+.drop{outline:3px dashed var(--acc);outline-offset:-6px}
+.empty[hidden]{display:none}
+.foot{padding:4px 10px;font:12px ui-monospace,Consolas,monospace;color:var(--dim);border-top:1px solid var(--line);min-height:24px}
+input[type=file]{display:none}
+</style>
+<main>
+ <section class="pane" id="pT">
+  <div class="ph"><h2>Lewy obrazek <span>– tu malujesz</span></h2>
+   <label class="btn" for="fT">Otwórz…</label><input type="file" id="fT" accept="image/*">
+   <button id="zoT" title="Pomniejsz">−</button><span class="zoomv" id="zvT">100%</span><button id="ziT" title="Powiększ">+</button><button id="zfT">Dopasuj</button>
+  </div>
+  <div class="view" id="vT"><div class="stage" id="sT"><canvas id="cT"></canvas><div class="ring" id="rT"></div><div class="cross" id="xT"></div></div>
+   <div class="empty" id="eT"><b>Wczytaj obrazek do malowania</b>Przycisk „Otwórz…”, przeciągnij plik tutaj albo wklej Ctrl+V</div></div>
+  <div class="foot" id="ftT">&nbsp;</div>
+ </section>
+ <section class="pane" id="pS">
+  <div class="ph"><h2>Prawy obrazek <span>– stąd kopiujesz</span></h2>
+   <label class="btn" for="fS">Otwórz…</label><input type="file" id="fS" accept="image/*">
+   <button id="zoS" title="Pomniejsz">−</button><span class="zoomv" id="zvS">100%</span><button id="ziS" title="Powiększ">+</button><button id="zfS">Dopasuj</button>
+  </div>
+  <div class="view" id="vS"><div class="stage" id="sS"><canvas id="cS"></canvas><div class="ring" id="rS"></div><div class="cross" id="xS"></div></div>
+   <div class="empty" id="eS"><b>Wczytaj obrazek źródłowy</b>Potem Ctrl + prawy przycisk w miejscu, z którego chcesz kopiować</div></div>
+  <div class="foot" id="ftS">&nbsp;</div>
+ </section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const cT=$('cT'),cS=$('cS'),tctx=cT.getContext('2d',{willReadFrequently:true}),sctx=cS.getContext('2d');
+let srcOrig=null;            // oryginał prawego obrazka
+const prep=document.createElement('canvas'),pctx=prep.getContext('2d'); // prawy po skali/odbiciu
+let anchor=null;             // {img:'S'|'T', x,y}
+let offset=null;             // przesunięcie: źródło - cel
+let tool='clone',size=30,hard=.7,opac=1,sscale=1,sflip=false;
+let dl=null;try{window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{})}catch(e){}
+let zT=1,zS=1,painting=false,last=null,tgtSnap=null,hasT=false,hasS=false;
+const undo=[],redo=[];
+
+/* ---------- pędzel ---------- */
+const mask=document.createElement('canvas'),mctx=mask.getContext('2d');
+const dabC=document.createElement('canvas'),dctx=dabC.getContext('2d');
+function makeMask(){
+ const d=Math.ceil(size)+2,r=size/2;mask.width=mask.height=dabC.width=dabC.height=d;
+ const g=mctx.createRadialGradient(d/2,d/2,0,d/2,d/2,r);
+ g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(Math.min(.999,hard),'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');
+ mctx.clearRect(0,0,d,d);mctx.fillStyle=g;mctx.beginPath();mctx.arc(d/2,d/2,r,0,7);mctx.fill();
+}
+makeMask();
+
+/* ---------- wczytywanie ---------- */
+function loadFile(file,which){
+ if(!file||!file.type.startsWith('image/'))return;
+ const url=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{setImage(im,which,file.name);URL.revokeObjectURL(url)};im.src=url;
+}
+function setImage(im,which,name){
+ if(which==='T'){
+  cT.width=im.naturalWidth||im.width;cT.height=im.naturalHeight||im.height;tctx.clearRect(0,0,cT.width,cT.height);tctx.drawImage(im,0,0);
+  hasT=true;undo.length=redo.length=0;$('eT').hidden=true;$('ftT').textContent=`${name||'obrazek'} · ${cT.width} × ${cT.height} px`;fit('T');
+  if(anchor&&anchor.img==='T')anchor=null;
+ }else{
+  srcOrig=document.createElement('canvas');srcOrig.width=im.naturalWidth||im.width;srcOrig.height=im.naturalHeight||im.height;srcOrig.getContext('2d').drawImage(im,0,0);
+  hasS=true;$('eS').hidden=true;$('ftS').dataset.name=name||'obrazek';buildPrep();fit('S');
+  if(anchor&&anchor.img==='S')anchor=null;
+ }
+ offset=null;showCross();
+}
+function buildPrep(){
+ if(!srcOrig)return;
+ prep.width=Math.max(1,Math.round(srcOrig.width*sscale));prep.height=Math.max(1,Math.round(srcOrig.height*sscale));
+ pctx.save();pctx.imageSmoothingQuality='high';if(sflip){pctx.translate(prep.width,0);pctx.scale(-1,1)}pctx.drawImage(srcOrig,0,0,prep.width,prep.height);pctx.restore();
+ cS.width=prep.width;cS.height=prep.height;sctx.drawImage(prep,0,0);
+ $('ftS').textContent=`${$('ftS').dataset.name} · ${srcOrig.width} × ${srcOrig.height} px`+(sscale!==1||sflip?` → ${prep.width} × ${prep.height} px${sflip?', odbity':''}`:'');
+ applyZoom('S');
+}
+for(const w of['T','S']){
+ $('f'+w).addEventListener('change',e=>{loadFile(e.target.files[0],w);e.target.value=''});
+ const v=$('v'+w);
+ v.addEventListener('dragover',e=>{e.preventDefault();v.classList.add('drop')});
+ v.addEventListener('dragleave',()=>v.classList.remove('drop'));
+ v.addEventListener('drop',e=>{e.preventDefault();v.classList.remove('drop');loadFile(e.dataTransfer.files[0],w)});
+}
+let hoverPane='T';
+$('pT').addEventListener('pointerenter',()=>hoverPane='T');$('pS').addEventListener('pointerenter',()=>hoverPane='S');
+addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();loadFile(it.getAsFile(),hoverPane)}});
+
+/* ---------- powiększenie ---------- */
+function applyZoom(w){
+ const c=w==='T'?cT:cS,z=w==='T'?zT:zS;
+ c.style.width=c.width*z+'px';c.style.height=c.height*z+'px';
+ $('s'+w).classList.toggle('pix',z>=2);$('zv'+w).textContent=Math.round(z*100)+'%';showCross();
+}
+function fit(w){
+ const c=w==='T'?cT:cS,v=$('v'+w),z=Math.min((v.clientWidth-44)/c.width,(v.clientHeight-44)/c.height,8);
+ const zz=Math.max(.05,z);if(w==='T')zT=zz;else zS=zz;applyZoom(w);
+}
+function zoomBy(w,f){if(w==='T')zT=Math.min(16,Math.max(.05,zT*f));else zS=Math.min(16,Math.max(.05,zS*f));applyZoom(w)}
+for(const w of['T','S']){$('zi'+w).onclick=()=>zoomBy(w,1.25);$('zo'+w).onclick=()=>zoomBy(w,.8);$('zf'+w).onclick=()=>fit(w)}
+$('vT').addEventListener('wheel',e=>{if(e.altKey){e.preventDefault();zoomBy('T',e.deltaY<0?1.15:.87)}},{passive:false});
+$('vS').addEventListener('wheel',e=>{if(e.altKey){e.preventDefault();zoomBy('S',e.deltaY<0?1.15:.87)}},{passive:false});
+
+/* ---------- współrzędne ---------- */
+function pos(e,w){const c=w==='T'?cT:cS,r=c.getBoundingClientRect(),z=w==='T'?zT:zS;return{x:(e.clientX-r.left)/z,y:(e.clientY-r.top)/z}}
+function showCross(p){
+ // krzyżyk: na obrazku, gdzie jest punkt źródłowy (albo gdzie aktualnie pobiera)
+ for(const w of['T','S'])$('x'+w).style.display='none';
+ if(!anchor)return;
+ const w=anchor.img,z=w==='T'?zT:zS,x=$('x'+w);
+ const q=p||anchor;x.style.display='block';x.style.left=q.x*z+'px';x.style.top=q.y*z+'px';
+ const r=$('r'+w);
+ if(p&&w==='S'){r.style.display='block';r.style.width=r.style.height=size*z+'px';r.style.left=p.x*z+'px';r.style.top=p.y*z+'px'}else if(w==='S')r.style.display='none';
+}
+function srcPoint(t){
+ if(!anchor)return null;
+ if(offset)return{x:t.x+offset.x,y:t.y+offset.y};
+ return{x:anchor.x,y:anchor.y};
+}
+
+/* ---------- malowanie ---------- */
+function dab(x,y){
+ const d=mask.width;
+ if(tool==='erase'){
+  tctx.save();tctx.globalCompositeOperation='destination-out';tctx.globalAlpha=opac;tctx.drawImage(mask,x-d/2,y-d/2);tctx.restore();return;
+ }
+ const src=anchor.img==='S'?prep:tgtSnap,sx=x+offset.x,sy=y+offset.y;
+ dctx.globalCompositeOperation='source-over';dctx.clearRect(0,0,d,d);
+ dctx.drawImage(src,sx-d/2,sy-d/2,d,d,0,0,d,d);
+ dctx.globalCompositeOperation='destination-in';dctx.drawImage(mask,0,0);
+ tctx.save();tctx.globalAlpha=opac;tctx.drawImage(dabC,x-d/2,y-d/2);tctx.restore();
+}
+function strokeTo(p){
+ const dx=p.x-last.x,dy=p.y-last.y,dist=Math.hypot(dx,dy),step=Math.max(1,size*.18);
+ for(let s=step;s<=dist;s+=step)dab(last.x+dx*s/dist,last.y+dy*s/dist);
+ if(dist>=step){const n=Math.floor(dist/step);last={x:last.x+dx*n*step/dist,y:last.y+dy*n*step/dist}}
+}
+function pushUndo(){undo.push(tctx.getImageData(0,0,cT.width,cT.height));if(undo.length>30)undo.shift();redo.length=0}
+const msg=t=>{$('ftT').dataset.msg=t;const f=$('ftT');const old=f.textContent;f.textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>{f.textContent=`${cT.width} × ${cT.height} px`},2500)};
+
+for(const w of['T','S']){
+ const c=w==='T'?cT:cS;
+ c.addEventListener('contextmenu',e=>e.preventDefault());
+ c.addEventListener('pointerdown',e=>{
+  const p=pos(e,w);
+  if((e.ctrlKey||e.metaKey)&&(e.button===2||e.button===0)){ // punkt źródłowy
+   e.preventDefault();anchor={img:w,x:p.x,y:p.y};offset=null;showCross();
+   $('ft'+w).textContent=`Punkt źródłowy: ${Math.round(p.x)}, ${Math.round(p.y)}`;return;
+  }
+  if(w!=='T'||e.button!==0||!hasT)return;
+  if(tool==='clone'&&!anchor){msg('Najpierw ustaw punkt źródłowy: Ctrl + prawy przycisk na obrazku');return}
+  e.preventDefault();c.setPointerCapture(e.pointerId);
+  pushUndo();
+  if(tool==='clone'){
+   if(!offset||!$('aligned').checked)offset={x:anchor.x-p.x,y:anchor.y-p.y};
+   if(anchor.img==='T'){tgtSnap=document.createElement('canvas');tgtSnap.width=cT.width;tgtSnap.height=cT.height;tgtSnap.getContext('2d').drawImage(cT,0,0)}
+  }
+  painting=true;last=p;dab(p.x,p.y);
+ });
+ c.addEventListener('pointermove',e=>{
+  const p=pos(e,w);
+  if(w==='T'){
+   const r=$('rT');r.style.display='block';r.style.width=r.style.height=size*zT+'px';r.style.left=p.x*zT+'px';r.style.top=p.y*zT+'px';
+   if(tool==='clone'){const s=srcPoint(p);if(s&&offset)showCross(s);}
+   if(painting){strokeTo(p)}
+   if(!painting)$('ftT').textContent=`x ${Math.round(p.x)}  y ${Math.round(p.y)}  ·  ${cT.width} × ${cT.height} px`;
+  }
+ });
+ c.addEventListener('pointerleave',()=>{if(w==='T'){$('rT').style.display='none';if(!painting)showCross()}});
+ c.addEventListener('pointerup',e=>{if(painting){painting=false;tgtSnap=null;showCross()}});
+ c.addEventListener('pointercancel',()=>{painting=false});
+}
+
+/* ---------- przyciski ---------- */
+function setTool(t){tool=t;$('tClone').classList.toggle('on',t==='clone');$('tErase').classList.toggle('on',t==='erase')}
+$('tClone').onclick=()=>setTool('clone');$('tErase').onclick=()=>setTool('erase');
+function bind(id,fn,fmt){const el=$(id),v=$(id+'V');const up=()=>{fn(+el.value);v.textContent=fmt(+el.value)};el.addEventListener('input',up);up()}
+bind('size',x=>{size=x;makeMask()},x=>x);
+bind('hard',x=>{hard=x/100;makeMask()},x=>x+'%');
+bind('opac',x=>{opac=x/100},x=>x+'%');
+bind('sscale',x=>{sscale=x/100;if(anchor&&anchor.img==='S'){anchor=null;offset=null}buildPrep();showCross()},x=>x+'%');
+$('sflip').onclick=()=>{sflip=!sflip;$('sflip').classList.toggle('on',sflip);if(anchor&&anchor.img==='S'){anchor=null;offset=null}buildPrep();showCross()};
+function doUndo(){if(!undo.length)return;redo.push(tctx.getImageData(0,0,cT.width,cT.height));tctx.putImageData(undo.pop(),0,0)}
+function doRedo(){if(!redo.length)return;undo.push(tctx.getImageData(0,0,cT.width,cT.height));tctx.putImageData(redo.pop(),0,0)}
+$('undo').onclick=doUndo;$('redo').onclick=doRedo;
+$('save').onclick=()=>{
+ if(!hasT)return;
+ cT.toBlob(async b=>{
+  if(dl){try{await dl.save({filename:'obraz.png',data:b});msg('Zapisano obraz.png');return}catch(e){msg('Zapis anulowany');return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='obraz.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg('Zapisano obraz.png (folder Pobrane / Downloads)')},'image/png');
+};
+$('copy').onclick=async()=>{
+ if(!hasT)return;
+ try{const b=await new Promise(r=>cT.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);msg('Skopiowano do schowka – możesz wkleić Ctrl+V')}
+ catch(e){msg('Kopiowanie do schowka niedostępne w tej przeglądarce')}
+};
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT'&&e.target.type!=='range'&&e.target.type!=='checkbox')return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?doRedo():doUndo();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();doRedo();return}
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='s'||e.key==='S')setTool('clone');
+ if(e.key==='e'||e.key==='E')setTool('erase');
+ if(e.key==='['||e.key==='ü'){const el=$('size');el.value=Math.max(1,size-Math.max(1,Math.round(size*.15)));el.dispatchEvent(new Event('input'))}
+ if(e.key===']'||e.key==='+'||e.key==='*'){const el=$('size');el.value=Math.min(300,size+Math.max(1,Math.round(size*.15)));el.dispatchEvent(new Event('input'))}
+});
+addEventListener('resize',()=>{showCross()});
+}
+</script>
+</body>
+</html>
