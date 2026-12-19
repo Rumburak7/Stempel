@@ -20,7 +20,7 @@ h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
 .tip{color:var(--dim);font-size:13px}
 .tip b{color:var(--ink)}
 </style>
-<header><h1>Stempel</h1><span class="tip"><b>Ctrl + prawy przycisk</b> na obrazku = punkt źródłowy (krzyżyk) · <b>lewy przycisk</b> na lewym obrazku = malowanie</span><span class="sig">autor Adam Bryks 2026 · v1.00</span></header>
+<header><h1>Stempel</h1><span class="tip">Obrazki różnej wielkości? Ustaw <b>Skalę źródła</b> · <b>Ctrl + prawy przycisk</b> na obrazku = punkt źródłowy (krzyżyk) · <b>lewy przycisk</b> na lewym obrazku = malowanie</span><span class="sig">autor Adam Bryks 2026 · v1.01</span></header>
 
 <style>
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -41,8 +41,9 @@ button.on{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weigh
  <div class="grp"><label for="hard">Twardość</label><input id="hard" type="range" min="0" max="100" value="70"><span class="val" id="hardV">70%</span></div>
  <div class="grp"><label for="opac">Krycie</label><input id="opac" type="range" min="5" max="100" value="100"><span class="val" id="opacV">100%</span></div>
  <span class="sep"></span>
- <div class="grp"><label for="sscale">Skala źródła</label><input id="sscale" type="range" min="10" max="400" value="100"><span class="val" id="sscaleV">100%</span><button id="sflip" title="Odbij źródło w lustrze">Odbij ↔</button></div>
+ <div class="grp"><label for="sscale">Skala źródła</label><input id="sscale" type="range" min="10" max="600" value="100"><span class="val" id="sscaleV">100%</span><button id="sflip" title="Odbij źródło w lustrze">Odbij ↔</button></div>
  <div class="grp"><input id="aligned" type="checkbox" checked><label for="aligned">Wyrównane</label></div>
+ <div class="grp"><input id="ghost" type="checkbox" checked><label for="ghost">Podgląd źródła</label></div>
  <span class="sep"></span>
  <div class="grp"><button id="undo" title="Cofnij (Ctrl+Z)">↶ Cofnij</button><button id="redo" title="Ponów (Ctrl+Y)">↷ Ponów</button></div>
  <div class="grp"><button id="save">Zapisz PNG</button><button id="copy">Kopiuj obraz</button></div>
@@ -60,6 +61,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8
 .stage{position:relative;margin:20px;display:inline-block}
 .stage canvas{display:block;box-shadow:0 0 0 1px #000,0 4px 20px #0008}
 .stage.pix canvas{image-rendering:pixelated}
+.ghost{position:absolute;left:0;top:0;opacity:.45;pointer-events:none;display:none;box-shadow:none!important;outline:1px dashed var(--acc)}
 .ring{position:absolute;border:1px solid #fff;outline:1px solid #000;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
 .cross{position:absolute;width:26px;height:26px;pointer-events:none;display:none;transform:translate(-50%,-50%)}
 .cross::before,.cross::after{content:"";position:absolute;background:var(--acc);box-shadow:0 0 0 1px #000}
@@ -78,7 +80,7 @@ input[type=file]{display:none}
    <label class="btn" for="fT">Otwórz…</label><input type="file" id="fT" accept="image/*">
    <button id="zoT" title="Pomniejsz">−</button><span class="zoomv" id="zvT">100%</span><button id="ziT" title="Powiększ">+</button><button id="zfT">Dopasuj</button>
   </div>
-  <div class="view" id="vT"><div class="stage" id="sT"><canvas id="cT"></canvas><div class="ring" id="rT"></div><div class="cross" id="xT"></div></div>
+  <div class="view" id="vT"><div class="stage" id="sT"><canvas id="cT"></canvas><canvas id="gT" class="ghost"></canvas><div class="ring" id="rT"></div><div class="cross" id="xT"></div></div>
    <div class="empty" id="eT"><b>Wczytaj obrazek do malowania</b>Przycisk „Otwórz…”, przeciągnij plik tutaj albo wklej Ctrl+V</div></div>
   <div class="foot" id="ftT">&nbsp;</div>
  </section>
@@ -105,6 +107,14 @@ let tool='clone',size=30,hard=.7,opac=1,sscale=1,sflip=false;
 let dl=null;try{window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{})}catch(e){}
 let zT=1,zS=1,painting=false,last=null,tgtSnap=null,hasT=false,hasS=false;
 const undo=[],redo=[];
+const gT=$('gT'),gctx=gT.getContext('2d');
+function showGhost(p){
+ if(!p||!$('ghost').checked||painting||!anchor||anchor.img!=='S'||!hasT){gT.style.display='none';return}
+ if(gT.width!==prep.width||gT.height!==prep.height||gT.dataset.v!==String(prepVer)){gT.width=prep.width;gT.height=prep.height;gctx.clearRect(0,0,gT.width,gT.height);gctx.drawImage(prep,0,0);gT.dataset.v=String(prepVer)}
+ const s=srcPoint(p),ox=p.x-s.x,oy=p.y-s.y;
+ gT.style.display='block';gT.style.width=prep.width*zT+'px';gT.style.height=prep.height*zT+'px';gT.style.left=ox*zT+'px';gT.style.top=oy*zT+'px';
+}
+let prepVer=0;
 
 /* ---------- pędzel ---------- */
 const mask=document.createElement('canvas'),mctx=mask.getContext('2d');
@@ -139,7 +149,7 @@ function buildPrep(){
  if(!srcOrig)return;
  prep.width=Math.max(1,Math.round(srcOrig.width*sscale));prep.height=Math.max(1,Math.round(srcOrig.height*sscale));
  pctx.save();pctx.imageSmoothingQuality='high';if(sflip){pctx.translate(prep.width,0);pctx.scale(-1,1)}pctx.drawImage(srcOrig,0,0,prep.width,prep.height);pctx.restore();
- cS.width=prep.width;cS.height=prep.height;sctx.drawImage(prep,0,0);
+ cS.width=prep.width;cS.height=prep.height;sctx.drawImage(prep,0,0);prepVer++;
  $('ftS').textContent=`${$('ftS').dataset.name} · ${srcOrig.width} × ${srcOrig.height} px`+(sscale!==1||sflip?` → ${prep.width} × ${prep.height} px${sflip?', odbity':''}`:'');
  applyZoom('S');
 }
@@ -223,18 +233,18 @@ for(const w of['T','S']){
    if(!offset||!$('aligned').checked)offset={x:anchor.x-p.x,y:anchor.y-p.y};
    if(anchor.img==='T'){tgtSnap=document.createElement('canvas');tgtSnap.width=cT.width;tgtSnap.height=cT.height;tgtSnap.getContext('2d').drawImage(cT,0,0)}
   }
-  painting=true;last=p;dab(p.x,p.y);
+  painting=true;showGhost(null);last=p;dab(p.x,p.y);
  });
  c.addEventListener('pointermove',e=>{
   const p=pos(e,w);
   if(w==='T'){
    const r=$('rT');r.style.display='block';r.style.width=r.style.height=size*zT+'px';r.style.left=p.x*zT+'px';r.style.top=p.y*zT+'px';
-   if(tool==='clone'){const s=srcPoint(p);if(s&&offset)showCross(s);}
+   if(tool==='clone'){const s=srcPoint(p);if(s&&offset)showCross(s);showGhost(p)}else showGhost(null);
    if(painting){strokeTo(p)}
    if(!painting)$('ftT').textContent=`x ${Math.round(p.x)}  y ${Math.round(p.y)}  ·  ${cT.width} × ${cT.height} px`;
   }
  });
- c.addEventListener('pointerleave',()=>{if(w==='T'){$('rT').style.display='none';if(!painting)showCross()}});
+ c.addEventListener('pointerleave',()=>{if(w==='T'){$('rT').style.display='none';showGhost(null);if(!painting)showCross()}});
  c.addEventListener('pointerup',e=>{if(painting){painting=false;tgtSnap=null;showCross()}});
  c.addEventListener('pointercancel',()=>{painting=false});
 }
