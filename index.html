@@ -17,10 +17,55 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",sy
 header{display:flex;align-items:baseline;gap:16px;padding:8px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
 .sig{color:var(--dim);font-size:12px;margin-left:auto}
-.tip{color:var(--dim);font-size:13px}
-.tip b{color:var(--ink)}
+#help{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0;max-width:min(1100px,94vw);max-height:90vh;overflow:auto;box-shadow:0 10px 40px #000a}
+#help::backdrop{background:#0009}
+.hhead{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+.hhead h2{margin:0;font-size:17px;color:var(--acc)}
+.hcols{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:12px 16px 16px}
+@media (max-width:800px){.hcols{grid-template-columns:1fr}}
+#help table{border-collapse:collapse;width:100%;font-size:14px}
+#help th{text-align:left;color:var(--acc2);font-size:13px;padding:12px 6px 4px;border-bottom:1px solid var(--line)}
+#help td{padding:5px 6px;border-bottom:1px solid #2a2e38;vertical-align:top}
+#help td:first-child{white-space:nowrap;padding-right:14px}
+kbd{font:12px ui-monospace,Consolas,monospace;background:#2c303b;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
 </style>
-<header><h1>Stempel</h1><span class="tip">Obrazki różnej wielkości? Ustaw <b>Skalę źródła</b> · <b>Ctrl + prawy przycisk</b> na obrazku = punkt źródłowy (krzyżyk) · <b>lewy przycisk</b> na lewym obrazku = malowanie · <b>Naprawczy</b>: jak stempel, naprawa po puszczeniu myszy · <b>Alt + klik</b> = pipeta · pędzel: <b>,</b> <b>.</b> albo <b>Shift + kółko</b> · <b>spacja + przeciąganie</b> = przesuwanie · <b>Ctrl + kółko</b> = powiększenie</span><span class="sig">autor Adam Bryks 2026 · v1.06</span></header>
+<header><h1>Stempel</h1><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.07</span></header>
+<dialog id="help">
+ <div class="hhead"><h2>Skróty i podpowiedzi</h2><button id="helpClose" title="Zamknij (Esc)">✕</button></div>
+ <div class="hcols">
+ <table>
+  <tr><th colspan="2">Podstawy</th></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>prawy przycisk</kbd></td><td>punkt źródłowy (krzyżyk) – na prawym albo lewym obrazku</td></tr>
+  <tr><td><kbd>lewy przycisk</kbd></td><td>malowanie na lewym obrazku</td></tr>
+  <tr><td><kbd>Alt</kbd> + <kbd>klik</kbd></td><td>pipeta – pobiera kolor z obrazka</td></tr>
+  <tr><td>Skala źródła</td><td>gdy obrazki mają różną wielkość</td></tr>
+  <tr><td>Wyrównane</td><td>włączone: źródło idzie razem z pędzlem; wyłączone: każde pociągnięcie zaczyna od krzyżyka</td></tr>
+  <tr><th colspan="2">Narzędzia</th></tr>
+  <tr><td><kbd>S</kbd></td><td>Stempel – kopiuje 1:1</td></tr>
+  <tr><td><kbd>H</kbd></td><td>Naprawczy – jak stempel, kolor dopasowany do otoczenia po puszczeniu myszy (zagięcia, rysy, plamki)</td></tr>
+  <tr><td><kbd>B</kbd></td><td>Pędzel kolorem</td></tr>
+  <tr><td><kbd>R</kbd></td><td>Rozmycie – wygładza szwy</td></tr>
+  <tr><td><kbd>M</kbd></td><td>Rozmazywanie – ciągnie kolor jak palcem</td></tr>
+  <tr><td><kbd>E</kbd></td><td>Gumka – przezroczystość</td></tr>
+  <tr><td><kbd>I</kbd></td><td>Pipeta (<kbd>Esc</kbd> = wyjście)</td></tr>
+ </table>
+ <table>
+  <tr><th colspan="2">Pędzel</th></tr>
+  <tr><td><kbd>,</kbd> / <kbd>.</kbd> &nbsp;albo&nbsp; <kbd>-</kbd> / <kbd>+</kbd></td><td>mniejszy / większy</td></tr>
+  <tr><td><kbd>Shift</kbd> + <kbd>kółko</kbd></td><td>wielkość pędzla</td></tr>
+  <tr><th colspan="2">Widok</th></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>kółko</kbd></td><td>powiększenie w miejscu myszki</td></tr>
+  <tr><td><kbd>spacja</kbd> + przeciąganie</td><td>przesuwanie obrazka</td></tr>
+  <tr><td><kbd>środkowy przycisk</kbd></td><td>też przesuwanie</td></tr>
+  <tr><th colspan="2">Edycja i pliki</th></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>cofnij</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>Y</kbd></td><td>ponów</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>V</kbd></td><td>wklej obrazek ze schowka (do okna pod myszką)</td></tr>
+  <tr><td>przeciągnij plik</td><td>na lewe albo prawe okno</td></tr>
+  <tr><td><kbd>F1</kbd> albo <kbd>?</kbd></td><td>ta tabelka</td></tr>
+ </table>
+ </div>
+</dialog>
 
 <style>
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -451,6 +496,10 @@ function brush(dir){const el=$('size'),st=Math.max(1,Math.round(size*.15));el.va
 // Shift + kółko myszy nad lewym obrazkiem = wielkość pędzla
 $('vT').addEventListener('wheel',e=>{if(e.shiftKey&&!e.altKey&&!e.ctrlKey){e.preventDefault();brush((e.deltaY||e.deltaX)<0?1:-1)}},{passive:false});
 addEventListener('resize',()=>{showCross()});
+const help=$('help');
+$('helpBtn').onclick=()=>help.showModal();$('helpClose').onclick=()=>help.close();
+help.addEventListener('click',e=>{if(e.target===help)help.close()}); // klik obok tabelki zamyka
+addEventListener('keydown',e=>{if(e.key==='F1'||(e.key==='?'&&!e.ctrlKey&&!e.altKey)){e.preventDefault();help.open?help.close():help.showModal()}});
 }
 </script>
 </body>
