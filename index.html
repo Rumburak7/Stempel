@@ -20,7 +20,7 @@ h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
 .tip{color:var(--dim);font-size:13px}
 .tip b{color:var(--ink)}
 </style>
-<header><h1>Stempel</h1><span class="tip">Obrazki różnej wielkości? Ustaw <b>Skalę źródła</b> · <b>Ctrl + prawy przycisk</b> na obrazku = punkt źródłowy (krzyżyk) · <b>lewy przycisk</b> na lewym obrazku = malowanie · pędzel: <b>,</b> <b>.</b> albo <b>Shift + kółko</b></span><span class="sig">autor Adam Bryks 2026 · v1.02</span></header>
+<header><h1>Stempel</h1><span class="tip">Obrazki różnej wielkości? Ustaw <b>Skalę źródła</b> · <b>Ctrl + prawy przycisk</b> na obrazku = punkt źródłowy (krzyżyk) · <b>lewy przycisk</b> na lewym obrazku = malowanie · pędzel: <b>,</b> <b>.</b> albo <b>Shift + kółko</b></span><span class="sig">autor Adam Bryks 2026 · v1.03</span></header>
 
 <style>
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -43,7 +43,7 @@ button.on{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weigh
  <span class="sep"></span>
  <div class="grp"><label for="sscale">Skala źródła</label><input id="sscale" type="range" min="10" max="600" value="100"><span class="val" id="sscaleV">100%</span><button id="sflip" title="Odbij źródło w lustrze">Odbij ↔</button></div>
  <div class="grp"><input id="aligned" type="checkbox" checked><label for="aligned">Wyrównane</label></div>
- <div class="grp"><input id="ghost" type="checkbox" checked><label for="ghost">Podgląd źródła</label></div>
+ <div class="grp"><input id="ghost" type="checkbox" checked><label for="ghost">Podgląd w pędzlu</label></div>
  <span class="sep"></span>
  <div class="grp"><button id="undo" title="Cofnij (Ctrl+Z)">↶ Cofnij</button><button id="redo" title="Ponów (Ctrl+Y)">↷ Ponów</button></div>
  <div class="grp"><button id="save">Zapisz PNG</button><button id="copy">Kopiuj obraz</button></div>
@@ -61,7 +61,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8
 .stage{position:relative;margin:20px;display:inline-block}
 .stage canvas{display:block;box-shadow:0 0 0 1px #000,0 4px 20px #0008}
 .stage.pix canvas{image-rendering:pixelated}
-.ghost{position:absolute;left:0;top:0;opacity:.45;pointer-events:none;display:none;box-shadow:none!important;outline:1px dashed var(--acc)}
+.ghost{position:absolute;left:0;top:0;opacity:.75;pointer-events:none;display:none;box-shadow:none!important}
 .ring{position:absolute;border:1px solid #fff;outline:1px solid #000;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
 .cross{position:absolute;width:26px;height:26px;pointer-events:none;display:none;transform:translate(-50%,-50%)}
 .cross::before,.cross::after{content:"";position:absolute;background:var(--acc);box-shadow:0 0 0 1px #000}
@@ -113,6 +113,8 @@ function showGhost(p){
  if(gT.width!==prep.width||gT.height!==prep.height||gT.dataset.v!==String(prepVer)){gT.width=prep.width;gT.height=prep.height;gctx.clearRect(0,0,gT.width,gT.height);gctx.drawImage(prep,0,0);gT.dataset.v=String(prepVer)}
  const s=srcPoint(p),ox=p.x-s.x,oy=p.y-s.y;
  gT.style.display='block';gT.style.width=prep.width*zT+'px';gT.style.height=prep.height*zT+'px';gT.style.left=ox*zT+'px';gT.style.top=oy*zT+'px';
+ // tylko w kółku pędzla, nie cały obrazek
+ gT.style.clipPath=`circle(${size/2*zT}px at ${(p.x-ox)*zT}px ${(p.y-oy)*zT}px)`;
 }
 let prepVer=0;
 
