@@ -20,7 +20,7 @@ h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
 .tip{color:var(--dim);font-size:13px}
 .tip b{color:var(--ink)}
 </style>
-<header><h1>Stempel</h1><span class="tip">Obrazki różnej wielkości? Ustaw <b>Skalę źródła</b> · <b>Ctrl + prawy przycisk</b> na obrazku = punkt źródłowy (krzyżyk) · <b>lewy przycisk</b> na lewym obrazku = malowanie · pędzel: <b>,</b> <b>.</b> albo <b>Shift + kółko</b></span><span class="sig">autor Adam Bryks 2026 · v1.03</span></header>
+<header><h1>Stempel</h1><span class="tip">Obrazki różnej wielkości? Ustaw <b>Skalę źródła</b> · <b>Ctrl + prawy przycisk</b> na obrazku = punkt źródłowy (krzyżyk) · <b>lewy przycisk</b> na lewym obrazku = malowanie · pędzel: <b>,</b> <b>.</b> albo <b>Shift + kółko</b> · <b>spacja + przeciąganie</b> = przesuwanie · <b>Ctrl + kółko</b> = powiększenie</span><span class="sig">autor Adam Bryks 2026 · v1.04</span></header>
 
 <style>
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -71,6 +71,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8
 .empty b{color:var(--ink);font-size:16px}
 .drop{outline:3px dashed var(--acc);outline-offset:-6px}
 .empty[hidden]{display:none}
+.view.pan,.view.pan canvas{cursor:grab}.view.panning,.view.panning canvas{cursor:grabbing}
 .foot{padding:4px 10px;font:12px ui-monospace,Consolas,monospace;color:var(--dim);border-top:1px solid var(--line);min-height:24px}
 input[type=file]{display:none}
 </style>
@@ -130,15 +131,18 @@ function makeMask(){
 makeMask();
 
 /* ---------- wczytywanie ---------- */
+let unsaved=false;
+addEventListener('beforeunload',e=>{if(unsaved){e.preventDefault();e.returnValue=''}});
 function loadFile(file,which){
  if(!file||!file.type.startsWith('image/'))return;
+ if(which==='T'&&unsaved&&!confirm('Lewy obrazek ma niezapisane zmiany. Wczytać nowy i je stracić?'))return;
  const url=URL.createObjectURL(file),im=new Image();
  im.onload=()=>{setImage(im,which,file.name);URL.revokeObjectURL(url)};im.src=url;
 }
 function setImage(im,which,name){
  if(which==='T'){
   cT.width=im.naturalWidth||im.width;cT.height=im.naturalHeight||im.height;tctx.clearRect(0,0,cT.width,cT.height);tctx.drawImage(im,0,0);
-  hasT=true;undo.length=redo.length=0;$('eT').hidden=true;
+  hasT=true;unsaved=false;undo.length=redo.length=0;$('eT').hidden=true;
   nameT=(name||'obraz').replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} ._-]/gu,'_')||'obraz';
   $('ftT').dataset.info=`${name||'obrazek'} · ${cT.width} × ${cT.height} px`;footT();fit('T');
   if(anchor&&anchor.img==='T')anchor=null;
@@ -178,10 +182,41 @@ function fit(w){
  const c=w==='T'?cT:cS,v=$('v'+w),z=Math.min((v.clientWidth-44)/c.width,(v.clientHeight-44)/c.height,8);
  const zz=Math.max(.05,z);if(w==='T')zT=zz;else zS=zz;applyZoom(w);
 }
-function zoomBy(w,f){if(w==='T')zT=Math.min(16,Math.max(.05,zT*f));else zS=Math.min(16,Math.max(.05,zS*f));applyZoom(w)}
+function zoomBy(w,f,e){
+ const c=w==='T'?cT:cS,v=$('v'+w),zOld=w==='T'?zT:zS;
+ // punkt pod kursorem (albo środek widoku) ma zostać w tym samym miejscu
+ const vr=v.getBoundingClientRect(),cx=e?e.clientX:vr.left+vr.width/2,cy=e?e.clientY:vr.top+vr.height/2;
+ const r=c.getBoundingClientRect(),ix=(cx-r.left)/zOld,iy=(cy-r.top)/zOld;
+ const zNew=Math.min(16,Math.max(.05,zOld*f));if(w==='T')zT=zNew;else zS=zNew;applyZoom(w);
+ const r2=c.getBoundingClientRect();v.scrollLeft+=r2.left+ix*zNew-cx;v.scrollTop+=r2.top+iy*zNew-cy;
+ if(w==='T')$('rT').style.display='none';
+}
 for(const w of['T','S']){$('zi'+w).onclick=()=>zoomBy(w,1.25);$('zo'+w).onclick=()=>zoomBy(w,.8);$('zf'+w).onclick=()=>fit(w)}
-$('vT').addEventListener('wheel',e=>{if(e.altKey){e.preventDefault();zoomBy('T',e.deltaY<0?1.15:.87)}},{passive:false});
-$('vS').addEventListener('wheel',e=>{if(e.altKey){e.preventDefault();zoomBy('S',e.deltaY<0?1.15:.87)}},{passive:false});
+for(const w of['T','S'])$('v'+w).addEventListener('wheel',e=>{if(e.altKey||e.ctrlKey||e.metaKey){e.preventDefault();zoomBy(w,e.deltaY<0?1.15:.87,e)}},{passive:false});
+
+/* ---------- przesuwanie: spacja + przeciąganie ---------- */
+let spaceDown=false,pan=null;
+function setPanMode(on){spaceDown=on;for(const w of['T','S'])$('v'+w).classList.toggle('pan',on);if(on){$('rT').style.display='none';showGhost(null)}}
+addEventListener('keydown',e=>{
+ if(e.code!=='Space')return;
+ if(e.target.tagName==='INPUT'&&e.target.type!=='range'&&e.target.type!=='checkbox')return;
+ e.preventDefault(); // żeby spacja nie przewijała strony i nie wciskała przycisków
+ if(!spaceDown&&!painting)setPanMode(true);
+});
+addEventListener('keyup',e=>{if(e.code==='Space'){e.preventDefault();setPanMode(false)}});
+addEventListener('blur',()=>setPanMode(false));
+for(const w of['T','S']){
+ const v=$('v'+w);
+ v.addEventListener('pointerdown',e=>{
+  if(!(spaceDown||e.button===1))return; // spacja albo środkowy przycisk myszy
+  e.preventDefault();e.stopPropagation();
+  pan={v,x:e.clientX,y:e.clientY,sl:v.scrollLeft,st:v.scrollTop,id:e.pointerId};v.setPointerCapture(e.pointerId);v.classList.add('panning');
+ },true);
+ v.addEventListener('pointermove',e=>{if(pan&&pan.v===v){e.stopPropagation();v.scrollLeft=pan.sl-(e.clientX-pan.x);v.scrollTop=pan.st-(e.clientY-pan.y)}},true);
+ const end=e=>{if(pan&&pan.v===v){pan=null;v.classList.remove('panning')}};
+ v.addEventListener('pointerup',end,true);v.addEventListener('pointercancel',end,true);
+ v.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()}); // bez autoprzewijania
+}
 
 /* ---------- współrzędne ---------- */
 function pos(e,w){const c=w==='T'?cT:cS,r=c.getBoundingClientRect(),z=w==='T'?zT:zS;return{x:(e.clientX-r.left)/z,y:(e.clientY-r.top)/z}}
@@ -258,7 +293,7 @@ for(const w of['T','S']){
   if(w!=='T'||e.button!==0||!hasT)return;
   if(tool==='clone'&&!anchor){msg('Najpierw ustaw punkt źródłowy: Ctrl + prawy przycisk na obrazku');return}
   e.preventDefault();c.setPointerCapture(e.pointerId);
-  pushUndo();
+  pushUndo();unsaved=true;
   if(tool==='clone'&&(!offset||!$('aligned').checked))offset={x:anchor.x-p.x,y:anchor.y-p.y};
   startStroke();
   painting=true;showGhost(null);last=p;dab(p.x,p.y);flush();
@@ -293,8 +328,8 @@ $('save').onclick=()=>{
  if(!hasT)return;
  const fn=nameT+'_stempel.png';
  cT.toBlob(async b=>{
-  if(dl){try{await dl.save({filename:fn,data:b});msg('Zapisano '+fn);return}catch(e){msg('Zapis anulowany');return}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg('Zapisano '+fn+' (folder Downloads)')},'image/png');
+  if(dl){try{await dl.save({filename:fn,data:b});unsaved=false;msg('Zapisano '+fn);return}catch(e){msg('Zapis anulowany');return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.appendChild(a);a.click();a.remove();unsaved=false;setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg('Zapisano '+fn+' (folder Downloads)')},'image/png');
 };
 $('copy').onclick=async()=>{
  if(!hasT)return;
