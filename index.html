@@ -20,7 +20,7 @@ h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
 .tip{color:var(--dim);font-size:13px}
 .tip b{color:var(--ink)}
 </style>
-<header><h1>Stempel</h1><span class="tip">Obrazki różnej wielkości? Ustaw <b>Skalę źródła</b> · <b>Ctrl + prawy przycisk</b> na obrazku = punkt źródłowy (krzyżyk) · <b>lewy przycisk</b> na lewym obrazku = malowanie · <b>Alt + klik</b> = pipeta · pędzel: <b>,</b> <b>.</b> albo <b>Shift + kółko</b> · <b>spacja + przeciąganie</b> = przesuwanie · <b>Ctrl + kółko</b> = powiększenie</span><span class="sig">autor Adam Bryks 2026 · v1.05</span></header>
+<header><h1>Stempel</h1><span class="tip">Obrazki różnej wielkości? Ustaw <b>Skalę źródła</b> · <b>Ctrl + prawy przycisk</b> na obrazku = punkt źródłowy (krzyżyk) · <b>lewy przycisk</b> na lewym obrazku = malowanie · <b>Naprawczy</b>: jak stempel, naprawa po puszczeniu myszy · <b>Alt + klik</b> = pipeta · pędzel: <b>,</b> <b>.</b> albo <b>Shift + kółko</b> · <b>spacja + przeciąganie</b> = przesuwanie · <b>Ctrl + kółko</b> = powiększenie</span><span class="sig">autor Adam Bryks 2026 · v1.06</span></header>
 
 <style>
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -32,12 +32,13 @@ button,.btn{font:inherit;font-size:13px;background:#2c303b;color:var(--ink);bord
 button:hover,.btn:hover{border-color:var(--acc)}
 button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 button.on{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weight:600}
+#jq{font:inherit;font-size:13px;background:#2c303b;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px;min-height:36px}
 #color{width:40px;height:36px;padding:2px;border:1px solid var(--line);border-radius:7px;background:#2c303b;cursor:pointer}
 .stage.picking canvas{cursor:crosshair}
 .sep{width:1px;height:26px;background:var(--line)}
 </style>
 <div class="bar">
- <div class="grp"><button id="tClone" class="on" title="Stempel (S)">Stempel</button><button id="tBrush" title="Pędzel kolorem (B)">Pędzel</button><button id="tBlur" title="Rozmycie – wygładza szwy (R)">Rozmycie</button><button id="tSmudge" title="Rozmazywanie – ciągnie kolor jak palcem (M)">Rozmaz.</button><button id="tErase" title="Gumka – przezroczystość (E)">Gumka</button></div>
+ <div class="grp"><button id="tClone" class="on" title="Stempel (S)">Stempel</button><button id="tHeal" title="Pędzel naprawczy – faktura ze źródła, kolor z otoczenia; do zagięć, rys i plamek (H)">Naprawczy</button><button id="tBrush" title="Pędzel kolorem (B)">Pędzel</button><button id="tBlur" title="Rozmycie – wygładza szwy (R)">Rozmycie</button><button id="tSmudge" title="Rozmazywanie – ciągnie kolor jak palcem (M)">Rozmaz.</button><button id="tErase" title="Gumka – przezroczystość (E)">Gumka</button></div>
  <div class="grp"><input id="color" type="color" value="#ff8800" title="Kolor pędzla"><button id="tPick" title="Pipeta: kliknij na obrazku, żeby pobrać kolor (I). Szybciej: Alt + klik">💧 Pipeta</button></div>
  <span class="sep"></span>
  <div class="grp"><label for="size">Pędzel</label><input id="size" type="range" min="1" max="300" value="30"><span class="val" id="sizeV">30</span></div>
@@ -49,7 +50,7 @@ button.on{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weigh
  <div class="grp"><input id="ghost" type="checkbox" checked><label for="ghost">Podgląd w pędzlu</label></div>
  <span class="sep"></span>
  <div class="grp"><button id="undo" title="Cofnij (Ctrl+Z)">↶ Cofnij</button><button id="redo" title="Ponów (Ctrl+Y)">↷ Ponów</button></div>
- <div class="grp"><button id="save">Zapisz PNG</button><button id="copy">Kopiuj obraz</button></div>
+ <div class="grp"><button id="save">Zapisz PNG</button><button id="saveJ" title="JPG jest mniejszy, ale bez przezroczystości (tło będzie białe)">Zapisz JPG</button><label for="jq">jakość</label><select id="jq"><option>100</option><option>95</option><option selected>90</option><option>80</option><option>70</option><option>60</option></select><button id="copy">Kopiuj obraz</button></div>
 </div>
 
 <style>
@@ -247,8 +248,10 @@ const smask=document.createElement('canvas'),smctx=smask.getContext('2d');
 const lay=document.createElement('canvas'),lctx=lay.getContext('2d');
 const blC=document.createElement('canvas'),blctx=blC.getContext('2d');
 const carry=document.createElement('canvas'),cctx=carry.getContext('2d'); // rozmazywanie: kolor „niesiony” przez pędzel
-let dirty=null;
+let dirty=null,sbox=null;
+const isClone=t=>t==='clone'||t==='heal';
 function startStroke(p){
+ sbox=null;
  if(tool==='smudge'){
   const d=mask.width;carry.width=carry.height=d;cctx.clearRect(0,0,d,d);cctx.drawImage(cT,p.x-d/2,p.y-d/2,d,d,0,0,d,d);return;
  }
@@ -270,6 +273,7 @@ function dab(x,y){
   return;
  }
  smctx.drawImage(mask,x0,y0);
+ if(!sbox)sbox={x0,y0,x1:x0+d,y1:y0+d};else{sbox.x0=Math.min(sbox.x0,x0);sbox.y0=Math.min(sbox.y0,y0);sbox.x1=Math.max(sbox.x1,x0+d);sbox.y1=Math.max(sbox.y1,y0+d)}
  if(!dirty)dirty={x0,y0,x1:x0+d,y1:y0+d};
  else{dirty.x0=Math.min(dirty.x0,x0);dirty.y0=Math.min(dirty.y0,y0);dirty.x1=Math.max(dirty.x1,x0+d);dirty.y1=Math.max(dirty.y1,y0+d)}
 }
@@ -304,6 +308,39 @@ function flush(){
  }
  tctx.restore();
 }
+/* ---------- pędzel naprawczy ----------
+   Po puszczeniu przycisku: wynik = faktura źródła + (kolor otoczenia celu − kolor źródła).
+   „Kolor otoczenia” = mocno rozmyty cel, ale liczony TYLKO z pikseli poza pociągnięciem,
+   więc samo zagięcie/rysa nie wpływa na kolor naprawy. */
+function healFinish(){
+ if(!sbox)return;
+ const r=Math.max(2,size*.5),pad=Math.ceil(r*3);
+ const X0=Math.max(0,Math.floor(sbox.x0)-pad),Y0=Math.max(0,Math.floor(sbox.y0)-pad),X1=Math.min(cT.width,Math.ceil(sbox.x1)+pad),Y1=Math.min(cT.height,Math.ceil(sbox.y1)+pad);
+ const W=X1-X0,H=Y1-Y0;if(W<=0||H<=0)return;
+ const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return[c,c.getContext('2d',{willReadFrequently:true})]};
+ const [cS0,xS0]=mk(),[cLs,xLs]=mk(),[cLt,xLt]=mk(),[cLa,xLa]=mk(),[cM,xM]=mk();
+ // źródło w tym miejscu
+ const src=anchor.img==='S'?prep:baseC;xS0.drawImage(src,X0+offset.x,Y0+offset.y,W,H,0,0,W,H);
+ // rozmyte źródło
+ xLs.filter=`blur(${r}px)`;xLs.drawImage(cS0,0,0);
+ // rozmyty cel bez pociągnięcia (cel * (1 − maska))
+ xM.drawImage(baseC,X0,Y0,W,H,0,0,W,H);xM.globalCompositeOperation='destination-out';xM.drawImage(smask,X0,Y0,W,H,0,0,W,H);
+ xLt.filter=`blur(${r}px)`;xLt.drawImage(cM,0,0);
+ // zapas: zwykle rozmyty cel (gdy w pobliżu nie ma czystych pikseli)
+ xLa.filter=`blur(${r}px)`;xLa.drawImage(baseC,X0,Y0,W,H,0,0,W,H);
+ const S=xS0.getImageData(0,0,W,H).data,Ls=xLs.getImageData(0,0,W,H).data,Lt=xLt.getImageData(0,0,W,H).data,La=xLa.getImageData(0,0,W,H).data;
+ const T=bctx.getImageData(X0,Y0,W,H),Td=T.data,M=smctx.getImageData(X0,Y0,W,H).data;
+ for(let i=0;i<Td.length;i+=4){
+  const m=M[i+3]/255*opac;if(m<=0||S[i+3]===0)continue;
+  const lt=Lt[i+3]>12?Lt:La; // kolor otoczenia
+  for(let k=0;k<3;k++){
+   const v=S[i+k]+(lt[i+k]-Ls[i+k]);
+   Td[i+k]=Td[i+k]*(1-m)+Math.max(0,Math.min(255,v))*m;
+  }
+  Td[i+3]=Td[i+3]*(1-m)+S[i+3]*m;
+ }
+ tctx.putImageData(T,X0,Y0);
+}
 function strokeTo(p){
  const dx=p.x-last.x,dy=p.y-last.y,dist=Math.hypot(dx,dy),step=Math.max(1,size*(tool==='smudge'?.08:.18));
  for(let s=step;s<=dist;s+=step)dab(last.x+dx*s/dist,last.y+dy*s/dist);
@@ -326,10 +363,10 @@ for(const w of['T','S']){
    e.preventDefault();pickColor(w,p);if(tool==='pick')setTool(prevTool);return;
   }
   if(w!=='T'||e.button!==0||!hasT)return;
-  if(tool==='clone'&&!anchor){msg('Najpierw ustaw punkt źródłowy: Ctrl + prawy przycisk na obrazku');return}
+  if(isClone(tool)&&!anchor){msg('Najpierw ustaw punkt źródłowy: Ctrl + prawy przycisk na obrazku');return}
   e.preventDefault();c.setPointerCapture(e.pointerId);
   pushUndo();unsaved=true;
-  if(tool==='clone'&&(!offset||!$('aligned').checked))offset={x:anchor.x-p.x,y:anchor.y-p.y};
+  if(isClone(tool)&&(!offset||!$('aligned').checked))offset={x:anchor.x-p.x,y:anchor.y-p.y};
   startStroke(p);
   painting=true;showGhost(null);last=p;dab(p.x,p.y);flush();
  });
@@ -337,24 +374,24 @@ for(const w of['T','S']){
   const p=pos(e,w);
   if(w==='T'){
    const r=$('rT');r.style.display=tool==='pick'?'none':'block';r.style.width=r.style.height=size*zT+'px';r.style.left=p.x*zT+'px';r.style.top=p.y*zT+'px';
-   if(tool==='clone'){const s=srcPoint(p);if(s&&offset)showCross(s);showGhost(p)}else showGhost(null);
+   if(isClone(tool)){const s=srcPoint(p);if(s&&offset)showCross(s);showGhost(p)}else showGhost(null);
    if(painting){strokeTo(p);flush()}
    if(!painting)$('ftT').textContent=`x ${Math.round(p.x)}  y ${Math.round(p.y)}  ·  ${cT.width} × ${cT.height} px`;
   }
  });
  c.addEventListener('pointerleave',()=>{if(w==='T'){$('rT').style.display='none';showGhost(null);if(!painting){showCross();footT()}}});
- c.addEventListener('pointerup',e=>{if(painting){painting=false;showCross()}});
- c.addEventListener('pointercancel',()=>{painting=false});
+ c.addEventListener('pointerup',e=>{if(painting){painting=false;if(tool==='heal')healFinish();showCross()}});
+ c.addEventListener('pointercancel',()=>{if(painting){painting=false;if(tool==='heal')healFinish()}});
 }
 
 /* ---------- przyciski ---------- */
-const TOOLS={clone:'tClone',brush:'tBrush',blur:'tBlur',smudge:'tSmudge',erase:'tErase',pick:'tPick'};
+const TOOLS={clone:'tClone',heal:'tHeal',brush:'tBrush',blur:'tBlur',smudge:'tSmudge',erase:'tErase',pick:'tPick'};
 let prevTool='clone';
 function setTool(t){
  if(t==='pick'&&tool!=='pick')prevTool=tool;
  tool=t;for(const [k,id] of Object.entries(TOOLS))$(id).classList.toggle('on',k===t);
  for(const w of['T','S'])$('s'+w).classList.toggle('picking',t==='pick');
- if(t!=='clone')showGhost(null);
+ if(!isClone(t))showGhost(null);
 }
 for(const [k,id] of Object.entries(TOOLS))$(id).onclick=()=>setTool(tool==='pick'&&k==='pick'?prevTool:k);
 function pickColor(w,p){
@@ -375,13 +412,16 @@ $('sflip').onclick=()=>{sflip=!sflip;$('sflip').classList.toggle('on',sflip);if(
 function doUndo(){if(!undo.length)return;redo.push(tctx.getImageData(0,0,cT.width,cT.height));tctx.putImageData(undo.pop(),0,0)}
 function doRedo(){if(!redo.length)return;undo.push(tctx.getImageData(0,0,cT.width,cT.height));tctx.putImageData(redo.pop(),0,0)}
 $('undo').onclick=doUndo;$('redo').onclick=doRedo;
-$('save').onclick=()=>{
+function saveAs(jpg){
  if(!hasT)return;
- const fn=nameT+'_stempel.png';
- cT.toBlob(async b=>{
+ const fn=nameT+'_stempel.'+(jpg?'jpg':'png');
+ let c=cT;
+ if(jpg){c=document.createElement('canvas');c.width=cT.width;c.height=cT.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(cT,0,0)}
+ c.toBlob(async b=>{
   if(dl){try{await dl.save({filename:fn,data:b});unsaved=false;msg('Zapisano '+fn);return}catch(e){msg('Zapis anulowany');return}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.appendChild(a);a.click();a.remove();unsaved=false;setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg('Zapisano '+fn+' (folder Downloads)')},'image/png');
-};
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.appendChild(a);a.click();a.remove();unsaved=false;setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg('Zapisano '+fn+' (folder Downloads)')},jpg?'image/jpeg':'image/png',jpg?(+$('jq').value)/100:undefined);
+}
+$('save').onclick=()=>saveAs(false);$('saveJ').onclick=()=>saveAs(true);
 $('copy').onclick=async()=>{
  if(!hasT)return;
  try{const b=await new Promise(r=>cT.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);msg('Skopiowano do schowka – możesz wkleić Ctrl+V')}
@@ -398,6 +438,7 @@ addEventListener('keydown',e=>{
  if(k==='s'||k==='S')setTool('clone');
  if(k==='e'||k==='E')setTool('erase');
  if(k==='b'||k==='B')setTool('brush');
+ if(k==='h'||k==='H')setTool('heal');
  if(k==='r'||k==='R')setTool('blur');
  if(k==='m'||k==='M')setTool('smudge');
  if(k==='i'||k==='I')setTool(tool==='pick'?prevTool:'pick');
