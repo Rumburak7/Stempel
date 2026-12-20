@@ -29,7 +29,7 @@ h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
 #help td:first-child{white-space:nowrap;padding-right:14px}
 kbd{font:12px ui-monospace,Consolas,monospace;background:#2c303b;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
 </style>
-<header><h1>Stempel</h1><button id="oneBtn" title="Jedno okno / dwa okna (W)">▢ Jedno okno</button><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.08</span></header>
+<header><h1>Stempel</h1><button id="oneBtn" title="Jedno okno / dwa okna (W)">▢ Jedno okno</button><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.09</span></header>
 <dialog id="help">
  <div class="hhead"><h2>Skróty i podpowiedzi</h2><button id="helpClose" title="Zamknij (Esc)">✕</button></div>
  <div class="hcols">
@@ -111,7 +111,8 @@ body.one .ph h2 span{display:none}
 .ph button,.ph .btn{min-height:32px;padding:5px 9px}
 .zoomv{font:12px ui-monospace,Consolas,monospace;color:var(--dim);width:3.6em;text-align:center}
 .view{flex:1;overflow:auto;position:relative;min-height:0;background-color:#2a2d36;background-image:linear-gradient(45deg,#3a3e4a 25%,transparent 25%),linear-gradient(-45deg,#3a3e4a 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#3a3e4a 75%),linear-gradient(-45deg,transparent 75%,#3a3e4a 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
-.stage{position:relative;margin:20px;display:inline-block}
+.view{display:flex}
+.stage{position:relative;margin:auto;flex:none;border:20px solid transparent;display:block}
 .stage canvas{display:block;box-shadow:0 0 0 1px #000,0 4px 20px #0008}
 .stage.pix canvas{image-rendering:pixelated}
 .ghost{position:absolute;left:0;top:0;opacity:.75;pointer-events:none;display:none;box-shadow:none!important}
