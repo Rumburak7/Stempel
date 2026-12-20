@@ -29,7 +29,7 @@ h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
 #help td:first-child{white-space:nowrap;padding-right:14px}
 kbd{font:12px ui-monospace,Consolas,monospace;background:#2c303b;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
 </style>
-<header><h1>Stempel</h1><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.07</span></header>
+<header><h1>Stempel</h1><button id="oneBtn" title="Jedno okno / dwa okna (W)">▢ Jedno okno</button><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.08</span></header>
 <dialog id="help">
  <div class="hhead"><h2>Skróty i podpowiedzi</h2><button id="helpClose" title="Zamknij (Esc)">✕</button></div>
  <div class="hcols">
@@ -57,6 +57,7 @@ kbd{font:12px ui-monospace,Consolas,monospace;background:#2c303b;border:1px soli
   <tr><td><kbd>Ctrl</kbd> + <kbd>kółko</kbd></td><td>powiększenie w miejscu myszki</td></tr>
   <tr><td><kbd>spacja</kbd> + przeciąganie</td><td>przesuwanie obrazka</td></tr>
   <tr><td><kbd>środkowy przycisk</kbd></td><td>też przesuwanie</td></tr>
+  <tr><td><kbd>W</kbd></td><td>jedno okno / dwa okna (w jednym oknie źródło bierzesz z tego samego zdjęcia)</td></tr>
   <tr><th colspan="2">Edycja i pliki</th></tr>
   <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>cofnij</td></tr>
   <tr><td><kbd>Ctrl</kbd> + <kbd>Y</kbd></td><td>ponów</td></tr>
@@ -90,7 +91,7 @@ button.on{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weigh
  <div class="grp"><label for="hard">Twardość</label><input id="hard" type="range" min="0" max="100" value="70"><span class="val" id="hardV">70%</span></div>
  <div class="grp"><label for="opac" title="Dla rozmycia i rozmazywania to siła">Krycie / siła</label><input id="opac" type="range" min="5" max="100" value="100"><span class="val" id="opacV">100%</span></div>
  <span class="sep"></span>
- <div class="grp"><label for="sscale">Skala źródła</label><input id="sscale" type="range" min="10" max="600" value="100"><span class="val" id="sscaleV">100%</span><button id="sflip" title="Odbij źródło w lustrze">Odbij ↔</button></div>
+ <div class="grp srcOnly"><label for="sscale">Skala źródła</label><input id="sscale" type="range" min="10" max="600" value="100"><span class="val" id="sscaleV">100%</span><button id="sflip" title="Odbij źródło w lustrze">Odbij ↔</button></div>
  <div class="grp"><input id="aligned" type="checkbox" checked><label for="aligned">Wyrównane</label></div>
  <div class="grp"><input id="ghost" type="checkbox" checked><label for="ghost">Podgląd w pędzlu</label></div>
  <span class="sep"></span>
@@ -100,6 +101,9 @@ button.on{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weigh
 
 <style>
 main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px;min-height:0}
+body.one main{grid-template-columns:minmax(0,1fr)}
+body.one #pS,body.one .srcOnly{display:none}
+body.one .ph h2 span{display:none}
 .pane{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:0}
 .ph{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .ph h2{font-size:14px;margin:0 auto 0 4px;font-weight:600}
@@ -135,7 +139,7 @@ input[type=file]{display:none}
   <div class="foot" id="ftT">&nbsp;</div>
  </section>
  <section class="pane" id="pS">
-  <div class="ph"><h2>Prawy obrazek <span>– stąd kopiujesz</span></h2>
+  <div class="ph"><h2>Prawy obrazek <span>– stąd kopiujesz</span></h2><button id="closeS" title="Zamknij prawe okno – zostanie jedno (W)">✕</button>
    <label class="btn" for="fS">Otwórz…</label><input type="file" id="fS" accept="image/*">
    <button id="zoS" title="Pomniejsz">−</button><span class="zoomv" id="zvS">100%</span><button id="ziS" title="Powiększ">+</button><button id="zfS">Dopasuj</button>
   </div>
@@ -496,6 +500,24 @@ function brush(dir){const el=$('size'),st=Math.max(1,Math.round(size*.15));el.va
 // Shift + kółko myszy nad lewym obrazkiem = wielkość pędzla
 $('vT').addEventListener('wheel',e=>{if(e.shiftKey&&!e.altKey&&!e.ctrlKey){e.preventDefault();brush((e.deltaY||e.deltaX)<0?1:-1)}},{passive:false});
 addEventListener('resize',()=>{showCross()});
+/* ---------- jedno okno / dwa okna ---------- */
+function setOne(on){
+ if(on)hoverPane='T';
+ document.body.classList.toggle('one',on);
+ $('oneBtn').textContent=on?'◫ Dwa okna':'▢ Jedno okno';
+ $('pT').querySelector('h2').firstChild.textContent=on?'Obrazek ':'Lewy obrazek ';
+ if(on&&anchor&&anchor.img==='S'){anchor=null;offset=null;showCross()} // źródło było w prawym oknie
+ try{localStorage.setItem('stempel_one',on?'1':'0')}catch(e){}
+ if(hasT)requestAnimationFrame(()=>fit('T'));
+ if(!on&&hasS)requestAnimationFrame(()=>fit('S'));
+}
+$('oneBtn').onclick=()=>setOne(!document.body.classList.contains('one'));
+$('closeS').onclick=()=>setOne(true);
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT'&&e.target.type!=='range'&&e.target.type!=='checkbox')return;
+ if((e.key==='w'||e.key==='W')&&!e.ctrlKey&&!e.altKey&&!e.metaKey)setOne(!document.body.classList.contains('one'));
+});
+try{if(localStorage.getItem('stempel_one')==='1')setOne(true)}catch(e){}
 const help=$('help');
 $('helpBtn').onclick=()=>help.showModal();$('helpClose').onclick=()=>help.close();
 help.addEventListener('click',e=>{if(e.target===help)help.close()}); // klik obok tabelki zamyka
