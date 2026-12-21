@@ -29,7 +29,7 @@ h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
 #help td:first-child{white-space:nowrap;padding-right:14px}
 kbd{font:12px ui-monospace,Consolas,monospace;background:#2c303b;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
 </style>
-<header><h1>Stempel</h1><button id="oneBtn" title="Jedno okno / dwa okna (W)">▢ Jedno okno</button><button id="photoBtn" title="Poprawianie zdjęcia: kolory, auto, obrót, kadrowanie, przed/po">🖼 Zdjęcie</button><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.10</span></header>
+<header><h1>Stempel</h1><button id="oneBtn" title="Jedno okno / dwa okna (W)">▢ Jedno okno</button><button id="photoBtn" title="Poprawianie zdjęcia: kolory, auto, obrót, kadrowanie, przed/po">🖼 Zdjęcie</button><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.11</span></header>
 <dialog id="help">
  <div class="hhead"><h2>Skróty i podpowiedzi</h2><button id="helpClose" title="Zamknij (Esc)">✕</button></div>
  <div class="hcols">
@@ -47,6 +47,7 @@ kbd{font:12px ui-monospace,Consolas,monospace;background:#2c303b;border:1px soli
   <tr><td><kbd>R</kbd></td><td>Rozmycie – wygładza szwy</td></tr>
   <tr><td><kbd>M</kbd></td><td>Rozmazywanie – ciągnie kolor jak palcem</td></tr>
   <tr><td><kbd>E</kbd></td><td>Gumka – przezroczystość</td></tr>
+  <tr><td><kbd>L</kbd></td><td>Odbij ↔ – źródło w lustrze (np. zdrowe lewe oko jako prawe)</td></tr>
   <tr><td><kbd>I</kbd></td><td>Pipeta (<kbd>Esc</kbd> = wyjście)</td></tr>
  </table>
  <table>
@@ -95,7 +96,8 @@ button.on{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weigh
  <div class="grp"><label for="hard">Twardość</label><input id="hard" type="range" min="0" max="100" value="70"><span class="val" id="hardV">70%</span></div>
  <div class="grp"><label for="opac" title="Dla rozmycia i rozmazywania to siła">Krycie / siła</label><input id="opac" type="range" min="5" max="100" value="100"><span class="val" id="opacV">100%</span></div>
  <span class="sep"></span>
- <div class="grp srcOnly"><label for="sscale">Skala źródła</label><input id="sscale" type="range" min="10" max="600" value="100"><span class="val" id="sscaleV">100%</span><button id="sflip" title="Odbij źródło w lustrze">Odbij ↔</button></div>
+ <div class="grp srcOnly"><label for="sscale">Skala źródła</label><input id="sscale" type="range" min="10" max="600" value="100"><span class="val" id="sscaleV">100%</span></div>
+ <div class="grp"><button id="sflip" title="Odbij źródło w lustrze, np. zdrowe lewe oko kopiujesz jako prawe (L)">Odbij ↔</button></div>
  <div class="grp"><input id="aligned" type="checkbox" checked><label for="aligned">Wyrównane</label></div>
  <div class="grp"><input id="ghost" type="checkbox" checked><label for="ghost">Podgląd w pędzlu</label></div>
  <span class="sep"></span>
@@ -188,11 +190,20 @@ let dl=null;try{window.claude?.use?.('downloads').then(d=>{dl=d}).catch(()=>{})}
 let zT=1,zS=1,painting=false,last=null,hasT=false,hasS=false,nameT='obraz';
 const undo=[],redo=[];
 const gT=$('gT'),gctx=gT.getContext('2d');
+let tVer=0; // zmienia się przy każdej zmianie lewego obrazka (do odświeżenia podglądu)
+const mirrorT=()=>sflip&&anchor&&anchor.img==='T';
 function showGhost(p){
- if(!p||!$('ghost').checked||painting||!anchor||anchor.img!=='S'||!hasT){gT.style.display='none';return}
- if(gT.width!==prep.width||gT.height!==prep.height||gT.dataset.v!==String(prepVer)){gT.width=prep.width;gT.height=prep.height;gctx.clearRect(0,0,gT.width,gT.height);gctx.drawImage(prep,0,0);gT.dataset.v=String(prepVer)}
- const s=srcPoint(p),ox=p.x-s.x,oy=p.y-s.y;
- gT.style.display='block';gT.style.width=prep.width*zT+'px';gT.style.height=prep.height*zT+'px';gT.style.left=ox*zT+'px';gT.style.top=oy*zT+'px';
+ if(!p||!$('ghost').checked||painting||!anchor||!hasT||(anchor.img==='S'&&!hasS)){gT.style.display='none';return}
+ const fromT=anchor.img==='T',m=fromT&&sflip,src=fromT?cT:prep,key=fromT?`T${tVer}${m}`:`S${prepVer}`;
+ if(gT.dataset.v!==key){
+  gT.width=src.width;gT.height=src.height;gctx.clearRect(0,0,gT.width,gT.height);
+  if(m){gctx.save();gctx.translate(gT.width,0);gctx.scale(-1,1);gctx.drawImage(src,0,0);gctx.restore()}else gctx.drawImage(src,0,0);
+  gT.dataset.v=key;
+ }
+ let ox,oy;
+ if(m){const K=offset&&offset.m?offset.x:anchor.x+p.x,s=srcPoint(p);ox=K-gT.width;oy=p.y-s.y}
+ else{const s=srcPoint(p);ox=p.x-s.x;oy=p.y-s.y}
+ gT.style.display='block';gT.style.width=gT.width*zT+'px';gT.style.height=gT.height*zT+'px';gT.style.left=ox*zT+'px';gT.style.top=oy*zT+'px';
  // tylko w kółku pędzla, nie cały obrazek
  gT.style.clipPath=`circle(${size/2*zT}px at ${(p.x-ox)*zT}px ${(p.y-oy)*zT}px)`;
 }
@@ -313,6 +324,7 @@ function showCross(p){
 }
 function srcPoint(t){
  if(!anchor)return null;
+ if(offset&&offset.m)return{x:offset.x-t.x,y:t.y+offset.y};
  if(offset)return{x:t.x+offset.x,y:t.y+offset.y};
  return{x:anchor.x,y:anchor.y};
 }
@@ -379,7 +391,8 @@ function flush(){
   if(lay.width<w||lay.height<h){lay.width=Math.max(lay.width,w);lay.height=Math.max(lay.height,h)}
   lctx.globalCompositeOperation='source-over';lctx.clearRect(0,0,lay.width,lay.height);
   const src=anchor.img==='S'?prep:baseC;
-  lctx.drawImage(src,x0+offset.x,y0+offset.y,w,h,0,0,w,h);
+  if(offset.m){lctx.setTransform(-1,0,0,1,offset.x-x0,-(y0+offset.y));lctx.drawImage(src,0,0);lctx.setTransform(1,0,0,1,0,0)}
+  else lctx.drawImage(src,x0+offset.x,y0+offset.y,w,h,0,0,w,h);
   lctx.globalCompositeOperation='destination-in';lctx.drawImage(smask,x0,y0,w,h,0,0,w,h);
   tctx.globalAlpha=opac;tctx.drawImage(lay,0,0,w,h,x0,y0,w,h);
  }
@@ -397,7 +410,9 @@ function healFinish(){
  const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return[c,c.getContext('2d',{willReadFrequently:true})]};
  const [cS0,xS0]=mk(),[cLs,xLs]=mk(),[cLt,xLt]=mk(),[cLa,xLa]=mk(),[cM,xM]=mk();
  // źródło w tym miejscu
- const src=anchor.img==='S'?prep:baseC;xS0.drawImage(src,X0+offset.x,Y0+offset.y,W,H,0,0,W,H);
+ const src=anchor.img==='S'?prep:baseC;
+ if(offset.m){xS0.setTransform(-1,0,0,1,offset.x-X0,-(Y0+offset.y));xS0.drawImage(src,0,0);xS0.setTransform(1,0,0,1,0,0)}
+ else xS0.drawImage(src,X0+offset.x,Y0+offset.y,W,H,0,0,W,H);
  // rozmyte źródło
  xLs.filter=`blur(${r}px)`;xLs.drawImage(cS0,0,0);
  // rozmyty cel bez pociągnięcia (cel * (1 − maska))
@@ -426,7 +441,7 @@ function strokeTo(p){
 // Cofnij: max 30 kroków i max ~700 MB (duży skan 4096×5792 to ~95 MB na krok)
 const undoBytes=a=>a.reduce((n,d)=>n+d.data.length,0);
 function trimUndo(){while(undo.length>30||(undo.length>2&&undoBytes(undo)>7e8))undo.shift()}
-function pushUndo(){undo.push(tctx.getImageData(0,0,cT.width,cT.height));trimUndo();redo.length=0}
+function pushUndo(){tVer++;undo.push(tctx.getImageData(0,0,cT.width,cT.height));trimUndo();redo.length=0}
 function footT(){$('ftT').textContent=$('ftT').dataset.info||'\u00a0'}
 const msg=t=>{$('ftT').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(footT,2500)};
 
@@ -448,7 +463,7 @@ for(const w of['T','S']){
   if(isClone(tool)&&!anchor){msg('Najpierw ustaw punkt źródłowy: Ctrl + prawy przycisk na obrazku');return}
   e.preventDefault();c.setPointerCapture(e.pointerId);
   pushUndo();unsaved=true;
-  if(isClone(tool)&&(!offset||!$('aligned').checked))offset={x:anchor.x-p.x,y:anchor.y-p.y};
+  if(isClone(tool)&&(!offset||!$('aligned').checked))offset=mirrorT()?{x:anchor.x+p.x,y:anchor.y-p.y,m:true}:{x:anchor.x-p.x,y:anchor.y-p.y};
   startStroke(p);
   painting=true;showGhost(null);last=p;dab(p.x,p.y);flush();
  });
@@ -492,8 +507,15 @@ bind('size',x=>{size=x;makeMask()},x=>x);
 bind('hard',x=>{hard=x/100;makeMask()},x=>x+'%');
 bind('opac',x=>{opac=x/100},x=>x+'%');
 bind('sscale',x=>{sscale=x/100;if(anchor&&anchor.img==='S'){anchor=null;offset=null}buildPrep();showCross()},x=>x+'%');
-$('sflip').onclick=()=>{sflip=!sflip;$('sflip').classList.toggle('on',sflip);if(anchor&&anchor.img==='S'){anchor=null;offset=null}buildPrep();showCross()};
+function toggleFlip(){
+ sflip=!sflip;$('sflip').classList.toggle('on',sflip);
+ if(anchor&&anchor.img==='S'){anchor=null;offset=null}buildPrep(); // prawe okno: obrazek odbity, krzyżyk od nowa
+ if(anchor&&anchor.img==='T')offset=null;                          // to samo zdjęcie: krzyżyk zostaje
+ showCross();msg(sflip?'Źródło w lustrze – np. lewe oko kopiujesz jako prawe':'Źródło normalnie (bez lustra)');
+}
+$('sflip').onclick=toggleFlip;
 function restoreImg(d){
+ tVer++;
  const resized=d.width!==cT.width||d.height!==cT.height;
  if(resized){cT.width=d.width;cT.height=d.height}
  tctx.putImageData(d,0,0);
@@ -534,6 +556,7 @@ addEventListener('keydown',e=>{
  if(k==='i'||k==='I')setTool(tool==='pick'?prevTool:'pick');
  if(k==='Escape'&&tool==='pick')setTool(prevTool);
  if(k==='c'||k==='C')setTool(tool==='crop'?prevTool:'crop');
+ if(k==='l'||k==='L')toggleFlip();
  if(k==='Enter'){if(crop&&crop.w>2&&crop.h>2){e.preventDefault();cropApply()}else if(adjPending()){e.preventDefault();applyPending()}}
  if(k==='Escape'){if(crop||tool==='crop')setTool(prevTool);if(adjPending())resetAdj()}
  if((k==='p'||k==='P')&&!e.repeat)showOrig(true);
