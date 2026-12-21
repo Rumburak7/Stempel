@@ -29,7 +29,7 @@ h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
 #help td:first-child{white-space:nowrap;padding-right:14px}
 kbd{font:12px ui-monospace,Consolas,monospace;background:#2c303b;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
 </style>
-<header><h1>Stempel</h1><button id="oneBtn" title="Jedno okno / dwa okna (W)">▢ Jedno okno</button><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.09</span></header>
+<header><h1>Stempel</h1><button id="oneBtn" title="Jedno okno / dwa okna (W)">▢ Jedno okno</button><button id="photoBtn" title="Poprawianie zdjęcia: kolory, auto, obrót, kadrowanie, przed/po">🖼 Zdjęcie</button><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.10</span></header>
 <dialog id="help">
  <div class="hhead"><h2>Skróty i podpowiedzi</h2><button id="helpClose" title="Zamknij (Esc)">✕</button></div>
  <div class="hcols">
@@ -58,6 +58,10 @@ kbd{font:12px ui-monospace,Consolas,monospace;background:#2c303b;border:1px soli
   <tr><td><kbd>spacja</kbd> + przeciąganie</td><td>przesuwanie obrazka</td></tr>
   <tr><td><kbd>środkowy przycisk</kbd></td><td>też przesuwanie</td></tr>
   <tr><td><kbd>W</kbd></td><td>jedno okno / dwa okna (w jednym oknie źródło bierzesz z tego samego zdjęcia)</td></tr>
+  <tr><th colspan="2">Zdjęcie (przycisk 🖼 Zdjęcie)</th></tr>
+  <tr><td><kbd>C</kbd></td><td>kadrowanie – zaznacz myszką (w środku ramki można ją przesuwać), <kbd>Enter</kbd> obcina</td></tr>
+  <tr><td><kbd>P</kbd> (trzymaj)</td><td>przed / po – pokazuje oryginał</td></tr>
+  <tr><td><kbd>Enter</kbd> / <kbd>Esc</kbd></td><td>zastosuj / anuluj kolory, prostowanie albo kadrowanie</td></tr>
   <tr><th colspan="2">Edycja i pliki</th></tr>
   <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>cofnij</td></tr>
   <tr><td><kbd>Ctrl</kbd> + <kbd>Y</kbd></td><td>ponów</td></tr>
@@ -98,13 +102,26 @@ button.on{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weigh
  <div class="grp"><button id="undo" title="Cofnij (Ctrl+Z)">↶ Cofnij</button><button id="redo" title="Ponów (Ctrl+Y)">↷ Ponów</button></div>
  <div class="grp"><button id="save">Zapisz PNG</button><button id="saveJ" title="JPG jest mniejszy, ale bez przezroczystości (tło będzie białe)">Zapisz JPG</button><label for="jq">jakość</label><select id="jq"><option>100</option><option>95</option><option selected>90</option><option>80</option><option>70</option><option>60</option></select><button id="copy">Kopiuj obraz</button></div>
 </div>
+<div class="bar" id="bar2" hidden>
+ <div class="grp"><button id="autoC" title="Rozciąga jasność: czerń będzie czarna, biel biała. Kolory zostają.">✨ Auto kontrast</button><button id="autoK" title="Jak Auto kontrast, ale osobno dla każdego koloru – usuwa żółty/czerwony odcień starych zdjęć">🎨 Auto kolory</button></div>
+ <span class="sep"></span>
+ <div class="grp"><label for="aBr">Jasność</label><input id="aBr" type="range" min="-100" max="100" value="0"><span class="val" id="aBrV">0</span></div>
+ <div class="grp"><label for="aCo">Kontrast</label><input id="aCo" type="range" min="-100" max="100" value="0"><span class="val" id="aCoV">0</span></div>
+ <div class="grp"><label for="aSa">Nasycenie</label><input id="aSa" type="range" min="-100" max="100" value="0"><span class="val" id="aSaV">0</span></div>
+ <div class="grp"><button id="aApply" title="Zapisz zmiany kolorów w zdjęciu (Enter)">✓ Zastosuj</button><button id="aReset" title="Wyzeruj suwaki">Zeruj</button></div>
+ <span class="sep"></span>
+ <div class="grp"><button id="rotL" title="Obróć w lewo o 90°">↺ 90°</button><button id="rotR" title="Obróć w prawo o 90°">↻ 90°</button></div>
+ <div class="grp"><label for="aRot" title="Prostowanie krzywego skanu">Prostowanie</label><input id="aRot" type="range" min="-15" max="15" step="0.1" value="0"><span class="val" id="aRotV">0°</span><input id="rotCrop" type="checkbox" checked><label for="rotCrop" title="Po obrocie obetnij przezroczyste rogi">obetnij rogi</label><button id="rApply">✓ Zastosuj</button></div>
+ <span class="sep"></span>
+ <div class="grp"><button id="tCrop" title="Kadrowanie: zaznacz myszką, potem Enter (C)">✂ Kadruj</button><button id="cmpBtn" title="Przytrzymaj, żeby zobaczyć oryginał (albo trzymaj klawisz P)">👁 Przed / po</button></div>
+</div>
 
 <style>
 main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px;min-height:0}
 body.one main{grid-template-columns:minmax(0,1fr)}
 body.one #pS,body.one .srcOnly{display:none}
 body.one .ph h2 span{display:none}
-.pane{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:0}
+.pane{position:relative;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:0}
 .ph{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .ph h2{font-size:14px;margin:0 auto 0 4px;font-weight:600}
 .ph h2 span{color:var(--dim);font-weight:400}
@@ -115,6 +132,14 @@ body.one .ph h2 span{display:none}
 .stage{position:relative;margin:auto;flex:none;border:20px solid transparent;display:block}
 .stage canvas{display:block;box-shadow:0 0 0 1px #000,0 4px 20px #0008}
 .stage.pix canvas{image-rendering:pixelated}
+.grid{position:absolute;left:0;top:0;pointer-events:none;display:none;background-image:linear-gradient(#fff6 1px,transparent 1px),linear-gradient(90deg,#fff6 1px,transparent 1px);background-size:40px 40px;outline:1px solid #fff8}
+.cropBox{position:absolute;display:none;pointer-events:none;outline:1px dashed #fff;box-shadow:0 0 0 1px #000,0 0 0 99999px #000a}
+.cropBox::before,.cropBox::after{content:"";position:absolute;inset:33.3% 0;border-top:1px solid #fff5;border-bottom:1px solid #fff5}
+.cropBox::after{inset:0 33.3%;border:0;border-left:1px solid #fff5;border-right:1px solid #fff5}
+.cropBar{position:absolute;top:52px;left:50%;transform:translateX(-50%);z-index:5;display:none;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--acc);border-radius:9px;padding:6px 10px;box-shadow:0 4px 18px #0008;font-size:13px}
+.origC{position:absolute;left:0;top:0;display:none;pointer-events:none}
+.origTag{position:absolute;top:52px;left:12px;z-index:5;display:none;background:var(--acc);color:#111;font-weight:700;padding:4px 10px;border-radius:6px;font-size:13px}
+.stage.cropping canvas{cursor:crosshair}
 .ghost{position:absolute;left:0;top:0;opacity:.75;pointer-events:none;display:none;box-shadow:none!important}
 .ring{position:absolute;border:1px solid #fff;outline:1px solid #000;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
 .cross{position:absolute;width:26px;height:26px;pointer-events:none;display:none;transform:translate(-50%,-50%)}
@@ -135,7 +160,7 @@ input[type=file]{display:none}
    <label class="btn" for="fT">Otwórz…</label><input type="file" id="fT" accept="image/*">
    <button id="zoT" title="Pomniejsz">−</button><span class="zoomv" id="zvT">100%</span><button id="ziT" title="Powiększ">+</button><button id="zfT">Dopasuj</button>
   </div>
-  <div class="view" id="vT"><div class="stage" id="sT"><canvas id="cT"></canvas><canvas id="gT" class="ghost"></canvas><div class="ring" id="rT"></div><div class="cross" id="xT"></div></div>
+  <div class="cropBar" id="cropBar"><span id="cropInfo"></span><button id="cropOk">✓ Obetnij (Enter)</button><button id="cropNo">✕ Anuluj (Esc)</button></div><div class="origTag" id="origTag">ORYGINAŁ</div><div class="view" id="vT"><div class="stage" id="sT"><canvas id="cT"></canvas><canvas id="oT" class="origC" style="display:none"></canvas><div class="grid" id="gridT"></div><div class="cropBox" id="cropBox"></div><canvas id="gT" class="ghost"></canvas><div class="ring" id="rT"></div><div class="cross" id="xT"></div></div>
    <div class="empty" id="eT"><b>Wczytaj obrazek do malowania</b>Przycisk „Otwórz…”, przeciągnij plik tutaj albo wklej Ctrl+V</div></div>
   <div class="foot" id="ftT">&nbsp;</div>
  </section>
@@ -196,6 +221,7 @@ function loadFile(file,which){
 function setImage(im,which,name){
  if(which==='T'){
   cT.width=im.naturalWidth||im.width;cT.height=im.naturalHeight||im.height;tctx.clearRect(0,0,cT.width,cT.height);tctx.drawImage(im,0,0);
+  origC.width=cT.width;origC.height=cT.height;origC.getContext('2d').drawImage(cT,0,0);resetAdj();cropCancel();
   hasT=true;unsaved=false;undo.length=redo.length=0;$('eT').hidden=true;
   nameT=(name||'obraz').replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} ._-]/gu,'_')||'obraz';
   $('ftT').dataset.info=`${name||'obrazek'} · ${cT.width} × ${cT.height} px`;footT();fit('T');
@@ -231,6 +257,7 @@ function applyZoom(w){
  const c=w==='T'?cT:cS,z=w==='T'?zT:zS;
  c.style.width=c.width*z+'px';c.style.height=c.height*z+'px';
  $('s'+w).classList.toggle('pix',z>=2);$('zv'+w).textContent=Math.round(z*100)+'%';showCross();
+ if(w==='T'&&typeof cropUI==='function'){cropUI();preview()}
 }
 function fit(w){
  const c=w==='T'?cT:cS,v=$('v'+w),z=Math.min((v.clientWidth-44)/c.width,(v.clientHeight-44)/c.height,8);
@@ -396,7 +423,10 @@ function strokeTo(p){
  for(let s=step;s<=dist;s+=step)dab(last.x+dx*s/dist,last.y+dy*s/dist);
  if(dist>=step){const n=Math.floor(dist/step);last={x:last.x+dx*n*step/dist,y:last.y+dy*n*step/dist}}
 }
-function pushUndo(){undo.push(tctx.getImageData(0,0,cT.width,cT.height));if(undo.length>30)undo.shift();redo.length=0}
+// Cofnij: max 30 kroków i max ~700 MB (duży skan 4096×5792 to ~95 MB na krok)
+const undoBytes=a=>a.reduce((n,d)=>n+d.data.length,0);
+function trimUndo(){while(undo.length>30||(undo.length>2&&undoBytes(undo)>7e8))undo.shift()}
+function pushUndo(){undo.push(tctx.getImageData(0,0,cT.width,cT.height));trimUndo();redo.length=0}
 function footT(){$('ftT').textContent=$('ftT').dataset.info||'\u00a0'}
 const msg=t=>{$('ftT').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(footT,2500)};
 
@@ -404,7 +434,9 @@ for(const w of['T','S']){
  const c=w==='T'?cT:cS;
  c.addEventListener('contextmenu',e=>e.preventDefault());
  c.addEventListener('pointerdown',e=>{
+  if(w==='T'&&hasT&&adjPending()){e.preventDefault();applyPending();msg('Zastosowano zmiany zdjęcia – możesz dalej pracować');return}
   const p=pos(e,w);
+  if(w==='T'&&tool==='crop'&&e.button===0&&hasT){e.preventDefault();c.setPointerCapture(e.pointerId);cropDown(p);return}
   if((e.ctrlKey||e.metaKey)&&(e.button===2||e.button===0)){ // punkt źródłowy
    e.preventDefault();anchor={img:w,x:p.x,y:p.y};offset=null;showCross();
    $('ft'+w).textContent=`Punkt źródłowy: ${Math.round(p.x)}, ${Math.round(p.y)}`;return;
@@ -422,25 +454,27 @@ for(const w of['T','S']){
  });
  c.addEventListener('pointermove',e=>{
   const p=pos(e,w);
+  if(w==='T'&&cropDrag){cropMove(p);return}
   if(w==='T'){
-   const r=$('rT');r.style.display=tool==='pick'?'none':'block';r.style.width=r.style.height=size*zT+'px';r.style.left=p.x*zT+'px';r.style.top=p.y*zT+'px';
+   const r=$('rT');r.style.display=(tool==='pick'||tool==='crop'||adjPending())?'none':'block';r.style.width=r.style.height=size*zT+'px';r.style.left=p.x*zT+'px';r.style.top=p.y*zT+'px';
    if(isClone(tool)){const s=srcPoint(p);if(s&&offset)showCross(s);showGhost(p)}else showGhost(null);
    if(painting){strokeTo(p);flush()}
    if(!painting)$('ftT').textContent=`x ${Math.round(p.x)}  y ${Math.round(p.y)}  ·  ${cT.width} × ${cT.height} px`;
   }
  });
  c.addEventListener('pointerleave',()=>{if(w==='T'){$('rT').style.display='none';showGhost(null);if(!painting){showCross();footT()}}});
- c.addEventListener('pointerup',e=>{if(painting){painting=false;if(tool==='heal')healFinish();showCross()}});
+ c.addEventListener('pointerup',e=>{if(cropDrag){cropDrag=null;cropUI();return}if(painting){painting=false;if(tool==='heal')healFinish();showCross()}});
  c.addEventListener('pointercancel',()=>{if(painting){painting=false;if(tool==='heal')healFinish()}});
 }
 
 /* ---------- przyciski ---------- */
-const TOOLS={clone:'tClone',heal:'tHeal',brush:'tBrush',blur:'tBlur',smudge:'tSmudge',erase:'tErase',pick:'tPick'};
+const TOOLS={crop:'tCrop',clone:'tClone',heal:'tHeal',brush:'tBrush',blur:'tBlur',smudge:'tSmudge',erase:'tErase',pick:'tPick'};
 let prevTool='clone';
 function setTool(t){
- if(t==='pick'&&tool!=='pick')prevTool=tool;
+ if((t==='pick'||t==='crop')&&tool!=='pick'&&tool!=='crop')prevTool=tool;
  tool=t;for(const [k,id] of Object.entries(TOOLS))$(id).classList.toggle('on',k===t);
  for(const w of['T','S'])$('s'+w).classList.toggle('picking',t==='pick');
+ $('sT').classList.toggle('cropping',t==='crop');if(t!=='crop')cropCancel();
  if(!isClone(t))showGhost(null);
 }
 for(const [k,id] of Object.entries(TOOLS))$(id).onclick=()=>setTool(tool==='pick'&&k==='pick'?prevTool:k);
@@ -459,11 +493,17 @@ bind('hard',x=>{hard=x/100;makeMask()},x=>x+'%');
 bind('opac',x=>{opac=x/100},x=>x+'%');
 bind('sscale',x=>{sscale=x/100;if(anchor&&anchor.img==='S'){anchor=null;offset=null}buildPrep();showCross()},x=>x+'%');
 $('sflip').onclick=()=>{sflip=!sflip;$('sflip').classList.toggle('on',sflip);if(anchor&&anchor.img==='S'){anchor=null;offset=null}buildPrep();showCross()};
-function doUndo(){if(!undo.length)return;redo.push(tctx.getImageData(0,0,cT.width,cT.height));tctx.putImageData(undo.pop(),0,0)}
-function doRedo(){if(!redo.length)return;undo.push(tctx.getImageData(0,0,cT.width,cT.height));tctx.putImageData(redo.pop(),0,0)}
+function restoreImg(d){
+ const resized=d.width!==cT.width||d.height!==cT.height;
+ if(resized){cT.width=d.width;cT.height=d.height}
+ tctx.putImageData(d,0,0);
+ if(resized)sizeChanged();
+}
+function doUndo(){if(!undo.length)return;resetAdj();cropCancel();redo.push(tctx.getImageData(0,0,cT.width,cT.height));restoreImg(undo.pop())}
+function doRedo(){if(!redo.length)return;resetAdj();cropCancel();undo.push(tctx.getImageData(0,0,cT.width,cT.height));trimUndo();restoreImg(redo.pop())}
 $('undo').onclick=doUndo;$('redo').onclick=doRedo;
 function saveAs(jpg){
- if(!hasT)return;
+ if(!hasT)return;applyPending();
  const fn=nameT+'_stempel.'+(jpg?'jpg':'png');
  let c=cT;
  if(jpg){c=document.createElement('canvas');c.width=cT.width;c.height=cT.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(cT,0,0)}
@@ -473,7 +513,7 @@ function saveAs(jpg){
 }
 $('save').onclick=()=>saveAs(false);$('saveJ').onclick=()=>saveAs(true);
 $('copy').onclick=async()=>{
- if(!hasT)return;
+ if(!hasT)return;applyPending();
  try{const b=await new Promise(r=>cT.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);msg('Skopiowano do schowka – możesz wkleić Ctrl+V')}
  catch(e){msg('Kopiowanie do schowka niedostępne w tej przeglądarce')}
 };
@@ -493,6 +533,10 @@ addEventListener('keydown',e=>{
  if(k==='m'||k==='M')setTool('smudge');
  if(k==='i'||k==='I')setTool(tool==='pick'?prevTool:'pick');
  if(k==='Escape'&&tool==='pick')setTool(prevTool);
+ if(k==='c'||k==='C')setTool(tool==='crop'?prevTool:'crop');
+ if(k==='Enter'){if(crop&&crop.w>2&&crop.h>2){e.preventDefault();cropApply()}else if(adjPending()){e.preventDefault();applyPending()}}
+ if(k==='Escape'){if(crop||tool==='crop')setTool(prevTool);if(adjPending())resetAdj()}
+ if((k==='p'||k==='P')&&!e.repeat)showOrig(true);
  if(k===','||k==='-'||k==='ü'){e.preventDefault();brush(-1)}
  if(k==='.'||k==='+'||k==='*'){e.preventDefault();brush(1)}
 });
@@ -519,6 +563,118 @@ addEventListener('keydown',e=>{
  if((e.key==='w'||e.key==='W')&&!e.ctrlKey&&!e.altKey&&!e.metaKey)setOne(!document.body.classList.contains('one'));
 });
 try{if(localStorage.getItem('stempel_one')==='1')setOne(true)}catch(e){}
+/* ================= POPRAWIANIE ZDJĘCIA ================= */
+const origC=$('oT'); // zdjęcie tak, jak zostało wczytane (do „Przed / po”)
+$('photoBtn').onclick=()=>{const b=$('bar2');b.hidden=!b.hidden;$('photoBtn').classList.toggle('on',!b.hidden);requestAnimationFrame(()=>{if(hasT)fit('T');if(hasS)fit('S')})};
+function sizeChanged(){
+ fit('T');
+ $('ftT').dataset.info=`${nameT} · ${cT.width} × ${cT.height} px`;footT();
+ if(anchor&&anchor.img==='T'){anchor=null;offset=null}showCross();
+}
+function copyT(){const c=document.createElement('canvas');c.width=cT.width;c.height=cT.height;c.getContext('2d').drawImage(cT,0,0);return c}
+
+/* --- jasność / kontrast / nasycenie: podgląd przez filtr CSS, „Zastosuj” zapisuje w pikselach --- */
+const adj={br:0,co:0,sa:0,rot:0};
+const filt=()=>`brightness(${1+adj.br/100}) contrast(${1+adj.co/100}) saturate(${1+adj.sa/100})`;
+const colPending=()=>adj.br||adj.co||adj.sa;
+const adjPending=()=>!!(colPending()||adj.rot);
+function preview(){
+ cT.style.filter=colPending()?filt():'';
+ cT.style.transform=adj.rot?`rotate(${adj.rot}deg)`:'';
+ const g=$('gridT');g.style.display=adj.rot?'block':'none';g.style.width=cT.style.width;g.style.height=cT.style.height;
+ if(adjPending()){$('rT').style.display='none';showGhost(null)}
+}
+function bindAdj(id,key,unit){const el=$(id),v=$(id+'V');el.addEventListener('input',()=>{adj[key]=+el.value;v.textContent=(+el.value>0&&key!=='rot'?'+':'')+el.value+unit;preview()})}
+bindAdj('aBr','br','');bindAdj('aCo','co','');bindAdj('aSa','sa','');bindAdj('aRot','rot','°');
+function zeroCol(){adj.br=adj.co=adj.sa=0;for(const id of['aBr','aCo','aSa'])$(id).value=0;$('aBrV').textContent=$('aCoV').textContent=$('aSaV').textContent='0'}
+function zeroRot(){adj.rot=0;$('aRot').value=0;$('aRotV').textContent='0°'}
+function resetAdj(){zeroCol();zeroRot();preview()}
+function applyColors(){
+ if(!colPending()||!hasT)return;
+ pushUndo();unsaved=true;const t=copyT();
+ tctx.save();tctx.clearRect(0,0,cT.width,cT.height);tctx.filter=filt();tctx.drawImage(t,0,0);tctx.restore();
+ zeroCol();preview();
+}
+function applyRotate(){
+ if(!adj.rot||!hasT)return;
+ const a=adj.rot*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),w=cT.width,h=cT.height;
+ let W,H;
+ if($('rotCrop').checked){const k=Math.min(w/(w*c+h*s),h/(w*s+h*c));W=Math.floor(w*k);H=Math.floor(h*k)} // największy prostokąt bez pustych rogów
+ else{W=Math.ceil(w*c+h*s);H=Math.ceil(w*s+h*c)}
+ pushUndo();unsaved=true;const t=copyT();
+ cT.width=W;cT.height=H;tctx.save();tctx.imageSmoothingQuality='high';tctx.translate(W/2,H/2);tctx.rotate(a);tctx.drawImage(t,-w/2,-h/2);tctx.restore();
+ zeroRot();preview();sizeChanged();
+}
+function applyPending(){if(!hasT)return;applyColors();applyRotate()}
+$('aApply').onclick=()=>{if(colPending()){applyColors();msg('Zastosowano kolory')}};
+$('aReset').onclick=()=>{zeroCol();preview()};
+$('rApply').onclick=()=>{if(adj.rot){applyRotate();msg('Zdjęcie wyprostowane')}};
+function rot90(dir){
+ if(!hasT)return;applyPending();pushUndo();unsaved=true;const t=copyT(),w=t.width,h=t.height;
+ cT.width=h;cT.height=w;tctx.save();tctx.translate(dir>0?h:0,dir>0?0:w);tctx.rotate(dir*Math.PI/2);tctx.drawImage(t,0,0);tctx.restore();sizeChanged();
+}
+$('rotL').onclick=()=>rot90(-1);$('rotR').onclick=()=>rot90(1);
+
+/* --- auto kontrast / auto kolory --- */
+function autoLevels(perChannel){
+ if(!hasT)return;applyPending();
+ const d=tctx.getImageData(0,0,cT.width,cT.height),a=d.data,hist=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)];
+ let n=0;for(let i=0;i<a.length;i+=4){if(a[i+3]<128)continue;hist[0][a[i]]++;hist[1][a[i+1]]++;hist[2][a[i+2]]++;n++}
+ if(!n)return;
+ const cut=n*.005; // 0,5% najciemniejszych i najjaśniejszych pomijamy (kurz, odbłyski)
+ const range=h=>{let lo=0,hi=255,s=0;while(lo<255&&(s+=h[lo])<cut)lo++;s=0;while(hi>0&&(s+=h[hi])<cut)hi--;return[lo,Math.max(lo+1,hi)]};
+ let rg;
+ if(perChannel)rg=hist.map(range);
+ else{const all=new Float64Array(256);for(let v=0;v<256;v++)all[v]=(hist[0][v]+hist[1][v]+hist[2][v])/3;const r=range(all);rg=[r,r,r]}
+ if(rg.every(([lo,hi])=>lo<=1&&hi>=254)){msg('Zdjęcie ma już pełny zakres – nic do poprawy');return}
+ const lut=rg.map(([lo,hi])=>{const l=new Uint8ClampedArray(256);for(let v=0;v<256;v++)l[v]=(v-lo)*255/(hi-lo);return l});
+ pushUndo();unsaved=true;
+ for(let i=0;i<a.length;i+=4){a[i]=lut[0][a[i]];a[i+1]=lut[1][a[i+1]];a[i+2]=lut[2][a[i+2]]}
+ tctx.putImageData(d,0,0);msg(perChannel?'Auto kolory – gotowe (Ctrl+Z cofa)':'Auto kontrast – gotowe (Ctrl+Z cofa)');
+}
+$('autoC').onclick=()=>autoLevels(false);$('autoK').onclick=()=>autoLevels(true);
+
+/* --- kadrowanie --- */
+let crop=null,cropDrag=null;
+const clampP=p=>({x:Math.max(0,Math.min(cT.width,p.x)),y:Math.max(0,Math.min(cT.height,p.y))});
+function cropDown(p){
+ p=clampP(p);
+ if(crop&&p.x>crop.x&&p.x<crop.x+crop.w&&p.y>crop.y&&p.y<crop.y+crop.h)cropDrag={mode:'move',sx:p.x,sy:p.y,ox:crop.x,oy:crop.y}; // przesuwanie ramki
+ else{cropDrag={mode:'new',sx:p.x,sy:p.y};crop={x:p.x,y:p.y,w:0,h:0}}
+ cropUI();
+}
+function cropMove(p){
+ p=clampP(p);
+ if(cropDrag.mode==='new'){crop={x:Math.min(p.x,cropDrag.sx),y:Math.min(p.y,cropDrag.sy),w:Math.abs(p.x-cropDrag.sx),h:Math.abs(p.y-cropDrag.sy)}}
+ else{crop.x=Math.max(0,Math.min(cT.width-crop.w,cropDrag.ox+p.x-cropDrag.sx));crop.y=Math.max(0,Math.min(cT.height-crop.h,cropDrag.oy+p.y-cropDrag.sy))}
+ cropUI();
+}
+function cropUI(){
+ const b=$('cropBox'),bar=$('cropBar');
+ if(!crop||crop.w<1||crop.h<1){b.style.display='none';bar.style.display='none';return}
+ b.style.display='block';b.style.left=crop.x*zT+'px';b.style.top=crop.y*zT+'px';b.style.width=crop.w*zT+'px';b.style.height=crop.h*zT+'px';
+ bar.style.display=cropDrag?'none':'flex';$('cropInfo').textContent=`${Math.round(crop.w)} × ${Math.round(crop.h)} px`;
+}
+function cropCancel(){crop=null;cropDrag=null;cropUI()}
+function cropApply(){
+ if(!crop||crop.w<2||crop.h<2)return;
+ const x=Math.round(crop.x),y=Math.round(crop.y),w=Math.round(crop.w),h=Math.round(crop.h);
+ pushUndo();unsaved=true;const d=tctx.getImageData(x,y,w,h);cT.width=w;cT.height=h;tctx.putImageData(d,0,0);
+ cropCancel();sizeChanged();setTool(prevTool);msg(`Obcięto do ${w} × ${h} px`);
+}
+$('cropOk').onclick=cropApply;$('cropNo').onclick=()=>setTool(prevTool);
+
+/* --- przed / po --- */
+function showOrig(on){
+ if(!hasT)return;
+ origC.style.display=on?'block':'none';cT.style.visibility=on?'hidden':'';$('origTag').style.display=on?'block':'none';
+ if(on){origC.style.width=origC.width*zT+'px';origC.style.height=origC.height*zT+'px';$('rT').style.display='none';showGhost(null);$('cropBox').style.display='none'}else cropUI();
+}
+addEventListener('keyup',e=>{if(e.key==='p'||e.key==='P')showOrig(false)});
+addEventListener('blur',()=>showOrig(false));
+$('cmpBtn').addEventListener('pointerdown',e=>{e.preventDefault();showOrig(true)});
+for(const ev of['pointerup','pointerleave','pointercancel'])$('cmpBtn').addEventListener(ev,()=>showOrig(false));
+
 const help=$('help');
 $('helpBtn').onclick=()=>help.showModal();$('helpClose').onclick=()=>help.close();
 help.addEventListener('click',e=>{if(e.target===help)help.close()}); // klik obok tabelki zamyka
