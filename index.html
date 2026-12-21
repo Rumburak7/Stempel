@@ -29,7 +29,7 @@ h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:.02em}
 #help td:first-child{white-space:nowrap;padding-right:14px}
 kbd{font:12px ui-monospace,Consolas,monospace;background:#2c303b;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink)}
 </style>
-<header><h1>Stempel</h1><button id="oneBtn" title="Jedno okno / dwa okna (W)">▢ Jedno okno</button><button id="photoBtn" title="Poprawianie zdjęcia: kolory, auto, obrót, kadrowanie, przed/po">🖼 Zdjęcie</button><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.11</span></header>
+<header><h1>Stempel</h1><button id="oneBtn" title="Jedno okno / dwa okna (W)">▢ Jedno okno</button><button id="photoBtn" title="Poprawianie zdjęcia: kolory, auto, obrót, kadrowanie, przed/po">🖼 Zdjęcie</button><button id="helpBtn" title="Skróty i podpowiedzi (F1 albo ?)">❓ Skróty</button><span class="sig">autor Adam Bryks 2026 · v1.12</span></header>
 <dialog id="help">
  <div class="hhead"><h2>Skróty i podpowiedzi</h2><button id="helpClose" title="Zamknij (Esc)">✕</button></div>
  <div class="hcols">
@@ -46,6 +46,7 @@ kbd{font:12px ui-monospace,Consolas,monospace;background:#2c303b;border:1px soli
   <tr><td><kbd>B</kbd></td><td>Pędzel kolorem</td></tr>
   <tr><td><kbd>R</kbd></td><td>Rozmycie – wygładza szwy</td></tr>
   <tr><td><kbd>M</kbd></td><td>Rozmazywanie – ciągnie kolor jak palcem</td></tr>
+  <tr><td><kbd>D</kbd></td><td>Kurz i rysy – usuwa drobne kropki i cienkie rysy, reszta zostaje ostra (omijaj oczy i włosy)</td></tr>
   <tr><td><kbd>E</kbd></td><td>Gumka – przezroczystość</td></tr>
   <tr><td><kbd>L</kbd></td><td>Odbij ↔ – źródło w lustrze (np. zdrowe lewe oko jako prawe)</td></tr>
   <tr><td><kbd>I</kbd></td><td>Pipeta (<kbd>Esc</kbd> = wyjście)</td></tr>
@@ -89,7 +90,8 @@ button.on{background:var(--acc);color:#1a1200;border-color:var(--acc);font-weigh
 .sep{width:1px;height:26px;background:var(--line)}
 </style>
 <div class="bar">
- <div class="grp"><button id="tClone" class="on" title="Stempel (S)">Stempel</button><button id="tHeal" title="Pędzel naprawczy – faktura ze źródła, kolor z otoczenia; do zagięć, rys i plamek (H)">Naprawczy</button><button id="tBrush" title="Pędzel kolorem (B)">Pędzel</button><button id="tBlur" title="Rozmycie – wygładza szwy (R)">Rozmycie</button><button id="tSmudge" title="Rozmazywanie – ciągnie kolor jak palcem (M)">Rozmaz.</button><button id="tErase" title="Gumka – przezroczystość (E)">Gumka</button></div>
+ <div class="grp"><button id="tClone" class="on" title="Stempel (S)">Stempel</button><button id="tHeal" title="Pędzel naprawczy – faktura ze źródła, kolor z otoczenia; do zagięć, rys i plamek (H)">Naprawczy</button><button id="tBrush" title="Pędzel kolorem (B)">Pędzel</button><button id="tBlur" title="Rozmycie – wygładza szwy (R)">Rozmycie</button><button id="tSmudge" title="Rozmazywanie – ciągnie kolor jak palcem (M)">Rozmaz.</button><button id="tDust" title="Kurz i rysy – usuwa drobne kropki i cienkie rysy pod pędzlem, reszta zostaje ostra (D)">Kurz i rysy</button><button id="tErase" title="Gumka – przezroczystość (E)">Gumka</button></div>
+ <div class="grp" id="dustOpts" hidden><label for="dRad" title="Jak duże kropki/rysy usuwać">Promień</label><input id="dRad" type="range" min="1" max="8" value="3" style="width:80px"><span class="val" id="dRadV">2 px</span><label for="dThr" title="Jak bardzo punkt musi odstawać od otoczenia. Mniej = usuwa więcej, ale może zjadać szczegóły">Próg</label><input id="dThr" type="range" min="3" max="80" value="20" style="width:80px"><span class="val" id="dThrV">20</span></div>
  <div class="grp"><input id="color" type="color" value="#ff8800" title="Kolor pędzla"><button id="tPick" title="Pipeta: kliknij na obrazku, żeby pobrać kolor (I). Szybciej: Alt + klik">💧 Pipeta</button></div>
  <span class="sep"></span>
  <div class="grp"><label for="size">Pędzel</label><input id="size" type="range" min="1" max="300" value="30"><span class="val" id="sizeV">30</span></div>
@@ -339,6 +341,50 @@ const blC=document.createElement('canvas'),blctx=blC.getContext('2d');
 const carry=document.createElement('canvas'),cctx=carry.getContext('2d'); // rozmazywanie: kolor „niesiony” przez pędzel
 let dirty=null,sbox=null;
 const isClone=t=>t==='clone'||t==='heal';
+/* ---------- kurz i rysy ----------
+   Dla każdego punktu: mediana jasności w okolicy (promień). Jeśli punkt odstaje o więcej niż próg,
+   dostaje kolor „środkowego” sąsiada. Liczone kafelkami 128×128 tylko tam, gdzie pędzel był. */
+const cleanC=document.createElement('canvas'),clctx=cleanC.getContext('2d');
+let dustTiles=null,dustR=2,dustT=20;
+const TS=128;
+function dustReset(){
+ if(cleanC.width!==cT.width||cleanC.height!==cT.height){cleanC.width=cT.width;cleanC.height=cT.height}
+ dustTiles=new Uint8Array(Math.ceil(cT.width/TS)*Math.ceil(cT.height/TS));
+}
+function dustTile(tx,ty){
+ const W=cT.width,H=cT.height,r=dustR,pd=r+1,x0=tx*TS,y0=ty*TS,tw=Math.min(TS,W-x0),th=Math.min(TS,H-y0);
+ const ax=Math.max(0,x0-pd),ay=Math.max(0,y0-pd),aw=Math.min(W,x0+tw+pd)-ax,ah=Math.min(H,y0+th+pd)-ay;
+ const src=bctx.getImageData(ax,ay,aw,ah).data,out=new ImageData(tw,th),o=out.data;
+ const L=new Float32Array(aw*ah);
+ for(let i=0,j=0;i<L.length;i++,j+=4)L[i]=src[j]*.299+src[j+1]*.587+src[j+2]*.114;
+ // obszar kafelka + 1 px ramki: siła poprawki (A) i indeks „środkowego” sąsiada (M)
+ const bx0=Math.max(0,x0-1-ax),by0=Math.max(0,y0-1-ay),bx1=Math.min(aw,x0+tw+1-ax),by1=Math.min(ah,y0+th+1-ay);
+ const A=new Float32Array(aw*ah),M=new Int32Array(aw*ah);
+ const n=(2*r+1)*(2*r+1),vals=new Float32Array(n),idx=new Int32Array(n),ord=new Int32Array(n),half=n>>1;
+ for(let cy=by0;cy<by1;cy++)for(let cx=bx0;cx<bx1;cx++){
+  let k=0;
+  for(let dy=-r;dy<=r;dy++){const yy=Math.min(ah-1,Math.max(0,cy+dy));for(let dx=-r;dx<=r;dx++){const xx=Math.min(aw-1,Math.max(0,cx+dx)),ii=yy*aw+xx;vals[k]=L[ii];idx[k]=ii;k++}}
+  for(let i=0;i<n;i++)ord[i]=i;
+  for(let i=0;i<=half;i++){let m=i;for(let j=i+1;j<n;j++)if(vals[ord[j]]<vals[ord[m]])m=j;const t=ord[i];ord[i]=ord[m];ord[m]=t}
+  const ci=cy*aw+cx,diff=Math.abs(L[ci]-vals[ord[half]]);
+  A[ci]=Math.min(1,Math.max(0,(diff-dustT*.6)/(dustT*.4+1)));M[ci]=idx[ord[half]];
+ }
+ for(let y=0;y<th;y++)for(let x=0;x<tw;x++){
+  const cx=x0+x-ax,cy=y0+y-ay,ci=cy*aw+cx,oj=(y*tw+x)*4,sj=ci*4;
+  // poszerzenie o 1 px: blade brzegi kropek i rys też znikają
+  let a=A[ci];
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=cx+dx,yy=cy+dy;if(xx>=bx0&&xx<bx1&&yy>=by0&&yy<by1){const v=A[yy*aw+xx];if(v>a)a=v}}
+  const mj=M[ci]*4;
+  o[oj]=src[sj]+(src[mj]-src[sj])*a;o[oj+1]=src[sj+1]+(src[mj+1]-src[sj+1])*a;o[oj+2]=src[sj+2]+(src[mj+2]-src[sj+2])*a;o[oj+3]=src[sj+3];
+ }
+ clctx.putImageData(out,x0,y0);
+}
+function dustEnsure(x0,y0,w,h){
+ const cols=Math.ceil(cT.width/TS);
+ for(let ty=Math.floor(y0/TS);ty<=Math.floor((y0+h-1)/TS);ty++)for(let tx=Math.floor(x0/TS);tx<=Math.floor((x0+w-1)/TS);tx++){
+  const i=ty*cols+tx;if(!dustTiles[i]){dustTile(tx,ty);dustTiles[i]=1}
+ }
+}
 function startStroke(p){
  sbox=null;
  if(tool==='smudge'){
@@ -346,6 +392,7 @@ function startStroke(p){
  }
  if(baseC.width!==cT.width||baseC.height!==cT.height){baseC.width=cT.width;baseC.height=cT.height}else bctx.clearRect(0,0,baseC.width,baseC.height);
  bctx.drawImage(cT,0,0);
+ if(tool==='dust')dustReset();
  if(smask.width!==cT.width||smask.height!==cT.height){smask.width=cT.width;smask.height=cT.height}else smctx.clearRect(0,0,smask.width,smask.height);
  dirty=null;
 }
@@ -374,10 +421,11 @@ function flush(){
  tctx.clearRect(x0,y0,w,h);tctx.drawImage(baseC,x0,y0,w,h,x0,y0,w,h);
  if(tool==='erase'){
   tctx.globalCompositeOperation='destination-out';tctx.globalAlpha=opac;tctx.drawImage(smask,x0,y0,w,h,x0,y0,w,h);
- }else if(tool==='brush'||tool==='blur'){
+ }else if(tool==='brush'||tool==='blur'||tool==='dust'){
   if(lay.width<w||lay.height<h){lay.width=Math.max(lay.width,w);lay.height=Math.max(lay.height,h)}
   lctx.globalCompositeOperation='source-over';lctx.clearRect(0,0,lay.width,lay.height);
   if(tool==='brush'){lctx.fillStyle=$('color').value;lctx.fillRect(0,0,w,h)}
+  else if(tool==='dust'){dustEnsure(x0,y0,w,h);lctx.drawImage(cleanC,x0,y0,w,h,0,0,w,h)}
   else{
    // rozmyty fragment stanu sprzed pociągnięcia (z zapasem, żeby brzegi też były rozmyte)
    const r=Math.max(1,size/10),pad=Math.ceil(r*3);
@@ -483,13 +531,13 @@ for(const w of['T','S']){
 }
 
 /* ---------- przyciski ---------- */
-const TOOLS={crop:'tCrop',clone:'tClone',heal:'tHeal',brush:'tBrush',blur:'tBlur',smudge:'tSmudge',erase:'tErase',pick:'tPick'};
+const TOOLS={crop:'tCrop',dust:'tDust',clone:'tClone',heal:'tHeal',brush:'tBrush',blur:'tBlur',smudge:'tSmudge',erase:'tErase',pick:'tPick'};
 let prevTool='clone';
 function setTool(t){
  if((t==='pick'||t==='crop')&&tool!=='pick'&&tool!=='crop')prevTool=tool;
  tool=t;for(const [k,id] of Object.entries(TOOLS))$(id).classList.toggle('on',k===t);
  for(const w of['T','S'])$('s'+w).classList.toggle('picking',t==='pick');
- $('sT').classList.toggle('cropping',t==='crop');if(t!=='crop')cropCancel();
+ $('sT').classList.toggle('cropping',t==='crop');$('dustOpts').hidden=t!=='dust';if(t!=='crop')cropCancel();
  if(!isClone(t))showGhost(null);
 }
 for(const [k,id] of Object.entries(TOOLS))$(id).onclick=()=>setTool(tool==='pick'&&k==='pick'?prevTool:k);
@@ -506,6 +554,8 @@ function bind(id,fn,fmt){const el=$(id),v=$(id+'V');const up=()=>{fn(+el.value);
 bind('size',x=>{size=x;makeMask()},x=>x);
 bind('hard',x=>{hard=x/100;makeMask()},x=>x+'%');
 bind('opac',x=>{opac=x/100},x=>x+'%');
+bind('dRad',x=>{dustR=x},x=>x+' px');
+bind('dThr',x=>{dustT=x},x=>x);
 bind('sscale',x=>{sscale=x/100;if(anchor&&anchor.img==='S'){anchor=null;offset=null}buildPrep();showCross()},x=>x+'%');
 function toggleFlip(){
  sflip=!sflip;$('sflip').classList.toggle('on',sflip);
@@ -550,6 +600,7 @@ addEventListener('keydown',e=>{
  if(k==='s'||k==='S')setTool('clone');
  if(k==='e'||k==='E')setTool('erase');
  if(k==='b'||k==='B')setTool('brush');
+ if(k==='d'||k==='D')setTool('dust');
  if(k==='h'||k==='H')setTool('heal');
  if(k==='r'||k==='R')setTool('blur');
  if(k==='m'||k==='M')setTool('smudge');
